@@ -232,7 +232,8 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         try
         {
             BrowserHostPackageConfiguration.Load(package.HostConfigurationPath);
-            return true;
+            var receipt = BrowserIntegrationPackageReceipt.Load(package.PackageReceiptPath);
+            return receipt.MatchesPayload(package);
         }
         catch (InvalidDataException)
         {

@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using MediaLock.Browser;
 using MediaLock.Browser.Installation;
 using MediaLock.Application;
@@ -214,13 +217,41 @@ public sealed class AppDiagnosticTests
                 BrowserIntegrationInstallationAction.Preserved));
     }
 
-    private static Task WriteValidHostConfigurationAsync(string browserRoot) =>
-        File.WriteAllTextAsync(
-            Path.Combine(browserRoot, "browser-host.json"),
+    private static async Task WriteValidHostConfigurationAsync(string browserRoot)
+    {
+        var configurationPath = Path.Combine(browserRoot, "browser-host.json");
+        await File.WriteAllTextAsync(
+            configurationPath,
             $$"""
               {
                 "extensionId": "{{BrowserMediaAdapterOptions.ProductionExtensionId}}",
                 "pipeName": "{{BrowserMediaBridgeServer.DefaultPipeName}}"
               }
               """);
+        var extensionRoot = Path.Combine(browserRoot, "Extension");
+        Directory.CreateDirectory(extensionRoot);
+        var extensionPath = Path.Combine(extensionRoot, "manifest.json");
+        await File.WriteAllTextAsync(extensionPath, "{}");
+        var extensionFileHash = HashFile(extensionPath);
+        var extensionHash = Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes($"manifest.json:{extensionFileHash}"))).ToLowerInvariant();
+        await File.WriteAllTextAsync(
+            Path.Combine(browserRoot, "browser-package.json"),
+            JsonSerializer.Serialize(new
+            {
+                schemaVersion = 1,
+                product = "Media Lock Browser Integration",
+                appId = "f52fcb56-6161-4695-89e7-00ee59069827",
+                version = "0.3.1-rc.1",
+                sourceCommit = new string('a', 40),
+                extensionId = BrowserMediaAdapterOptions.ProductionExtensionId,
+                hostSha256 = HashFile(Path.Combine(browserRoot, "MediaLock.BrowserHost.exe")),
+                configurationSha256 = HashFile(configurationPath),
+                extensionFileCount = 1,
+                extensionSha256 = extensionHash,
+            }));
+    }
+
+    private static string HashFile(string path) =>
+        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
 }
