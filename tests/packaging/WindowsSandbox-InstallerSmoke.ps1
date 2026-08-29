@@ -104,6 +104,7 @@ $installedExe = Join-Path $installRoot 'MediaLock.exe'
 $browserRoot = Join-Path $installRoot 'BrowserIntegration'
 $browserHost = Join-Path $browserRoot 'MediaLock.BrowserHost.exe'
 $browserHostConfiguration = Join-Path $browserRoot 'browser-host.json'
+$browserPackageReceipt = Join-Path $browserRoot 'browser-package.json'
 $nativeMessagingManifest = Join-Path $browserRoot 'native-host-manifest.json'
 $extensionRoot = Join-Path $browserRoot 'Extension'
 $nativeHostKey =
@@ -136,6 +137,8 @@ Assert-Condition (Test-Path -LiteralPath $browserHost -PathType Leaf) `
     'Installed Browser Host was not found.'
 Assert-Condition (Test-Path -LiteralPath $browserHostConfiguration -PathType Leaf) `
     'Installed Browser Host configuration was not found.'
+Assert-Condition (Test-Path -LiteralPath $browserPackageReceipt -PathType Leaf) `
+    'Installed Browser Integration ownership receipt was not found.'
 Assert-Condition (Test-Path -LiteralPath $nativeMessagingManifest -PathType Leaf) `
     'Installed Native Messaging manifest was not found.'
 Assert-Condition (Test-Path -LiteralPath $extensionRoot -PathType Container) `
@@ -157,6 +160,17 @@ Assert-Condition (
     (Get-FileHash -LiteralPath $browserHostConfiguration -Algorithm SHA256).Hash.ToLowerInvariant() -eq
         $manifest.browserIntegration.configuration.sha256) `
     'Installed Browser Host configuration does not match the staged payload.'
+Assert-Condition (
+    (Get-FileHash -LiteralPath $browserPackageReceipt -Algorithm SHA256).Hash.ToLowerInvariant() -eq
+        $manifest.browserIntegration.ownershipReceipt.sha256) `
+    'Installed Browser Integration ownership receipt does not match the staged payload.'
+$installedBrowserPackage =
+    Get-Content -LiteralPath $browserPackageReceipt -Raw | ConvertFrom-Json
+Assert-Condition ($installedBrowserPackage.schemaVersion -eq 1) `
+    'Installed Browser Integration ownership receipt used an unexpected schema.'
+Assert-Condition ($installedBrowserPackage.version -eq $manifest.version -and
+    $installedBrowserPackage.sourceCommit -eq $manifest.sourceCommit) `
+    'Installed Browser Integration ownership receipt did not match artifact provenance.'
 $installedNativeManifest =
     Get-Content -LiteralPath $nativeMessagingManifest -Raw | ConvertFrom-Json
 Assert-Condition ($installedNativeManifest.name -eq 'com.command1264.medialock.browser') `

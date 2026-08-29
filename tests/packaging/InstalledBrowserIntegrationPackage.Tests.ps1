@@ -58,6 +58,13 @@ try {
         'The installed Extension payload must contain files.'
     Assert-Condition ($manifest.browserIntegration.extension.sha256 -match '^[0-9a-f]{64}$') `
         'The artifact must record one deterministic Extension tree hash.'
+    Assert-Condition ($manifest.browserIntegration.ownershipReceipt.fileName -eq `
+        'BrowserIntegration/browser-package.json') `
+        'The artifact must record the installed package ownership receipt.'
+    Assert-Condition ($manifest.browserIntegration.ownershipReceipt.schemaVersion -eq 1) `
+        'The installed package ownership receipt must use schema 1.'
+    Assert-Condition ($manifest.browserIntegration.ownershipReceipt.sha256 -match '^[0-9a-f]{64}$') `
+        'The artifact must record the ownership receipt SHA-256.'
 
     $archivePath = Join-Path $temporaryRoot "MediaLock-$version-win-x64.zip"
     $expandedRoot = Join-Path $temporaryRoot 'portable'

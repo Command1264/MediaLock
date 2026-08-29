@@ -278,6 +278,24 @@ try {
     $extensionHash = [Convert]::ToHexString(
         [Security.Cryptography.SHA256]::HashData($extensionFingerprintBytes)).ToLowerInvariant()
 
+    $browserPackageReceiptPath = Join-Path $browserPayloadRoot 'browser-package.json'
+    [ordered]@{
+        schemaVersion = 1
+        product = 'Media Lock Browser Integration'
+        appId = 'f52fcb56-6161-4695-89e7-00ee59069827'
+        version = $Version
+        sourceCommit = $initialSource.Commit
+        extensionId = $extensionId
+        hostSha256 = $browserHostHash
+        configurationSha256 = $browserHostConfigurationHash
+        extensionFileCount = $extensionFingerprintLines.Count
+        extensionSha256 = $extensionHash
+    } |
+        ConvertTo-Json -Depth 3 |
+        Set-Content -LiteralPath $browserPackageReceiptPath -Encoding utf8NoBOM
+    $browserPackageReceiptHash =
+        (Get-FileHash -LiteralPath $browserPackageReceiptPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
     $installerScriptPath = Join-Path $repositoryRoot 'installer\MediaLock.iss'
     & $innoCompiler.Path `
         '/Qp' `
@@ -380,6 +398,11 @@ try {
             configuration = [ordered]@{
                 fileName = 'BrowserIntegration/browser-host.json'
                 sha256 = $browserHostConfigurationHash
+            }
+            ownershipReceipt = [ordered]@{
+                fileName = 'BrowserIntegration/browser-package.json'
+                schemaVersion = 1
+                sha256 = $browserPackageReceiptHash
             }
             extension = [ordered]@{
                 directoryName = 'BrowserIntegration/Extension'
