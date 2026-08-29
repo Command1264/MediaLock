@@ -14,6 +14,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MediaLock.Browser.Tests" />
     <InternalsVisibleTo Include="MediaLock.App.Tests" />
+    <InternalsVisibleTo Include="MediaLock.BrowserHost" />
   </ItemGroup>
 
 </Project>

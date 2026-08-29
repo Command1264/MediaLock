@@ -32,6 +32,7 @@ public sealed record BrowserIntegrationPackageDescriptor
 {
     private const string BrowserIntegrationDirectoryName = "BrowserIntegration";
     private const string HostFileName = "MediaLock.BrowserHost.exe";
+    private const string HostConfigurationFileName = "browser-host.json";
     private const string ManifestFileName = "native-host-manifest.json";
 
     private BrowserIntegrationPackageDescriptor(string installationRoot)
@@ -39,6 +40,7 @@ public sealed record BrowserIntegrationPackageDescriptor
         InstallationRoot = installationRoot;
         BrowserIntegrationRoot = Path.Combine(installationRoot, BrowserIntegrationDirectoryName);
         HostExecutablePath = Path.Combine(BrowserIntegrationRoot, HostFileName);
+        HostConfigurationPath = Path.Combine(BrowserIntegrationRoot, HostConfigurationFileName);
         NativeMessagingManifestPath = Path.Combine(BrowserIntegrationRoot, ManifestFileName);
     }
 
@@ -47,6 +49,8 @@ public sealed record BrowserIntegrationPackageDescriptor
     internal string BrowserIntegrationRoot { get; }
 
     internal string HostExecutablePath { get; }
+
+    internal string HostConfigurationPath { get; }
 
     internal string NativeMessagingManifestPath { get; }
 

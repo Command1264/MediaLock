@@ -1,3 +1,4 @@
+using MediaLock.Browser;
 using MediaLock.Browser.Installation;
 using MediaLock.Core.Diagnostics;
 using Microsoft.Win32;
@@ -33,6 +34,7 @@ public sealed class AppDiagnosticTests
             await File.WriteAllBytesAsync(
                 Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
                 [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
                 registrySubKey);
@@ -76,6 +78,7 @@ public sealed class AppDiagnosticTests
             await File.WriteAllBytesAsync(
                 Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
                 [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
                 registrySubKey);
@@ -125,4 +128,14 @@ public sealed class AppDiagnosticTests
             CancellationToken cancellationToken) =>
             ValueTask.FromException(new IOException("diagnostic unavailable"));
     }
+
+    private static Task WriteValidHostConfigurationAsync(string browserRoot) =>
+        File.WriteAllTextAsync(
+            Path.Combine(browserRoot, "browser-host.json"),
+            $$"""
+              {
+                "extensionId": "{{BrowserMediaAdapterOptions.ProductionExtensionId}}",
+                "pipeName": "{{BrowserMediaBridgeServer.DefaultPipeName}}"
+              }
+              """);
 }

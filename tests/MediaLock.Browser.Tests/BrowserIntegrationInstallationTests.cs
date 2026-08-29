@@ -21,6 +21,7 @@ public sealed class BrowserIntegrationInstallationTests
             await File.WriteAllBytesAsync(
                 Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
                 [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
 
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
@@ -66,6 +67,7 @@ public sealed class BrowserIntegrationInstallationTests
             await File.WriteAllBytesAsync(
                 Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
                 [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
 
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
@@ -116,6 +118,7 @@ public sealed class BrowserIntegrationInstallationTests
             await File.WriteAllBytesAsync(
                 Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
                 [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
 
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
@@ -186,6 +189,45 @@ public sealed class BrowserIntegrationInstallationTests
     }
 
     [Fact]
+    public async Task EnsurePreservesStateWhenThePackageHostConfigurationIsMissing()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var installationRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+
+        try
+        {
+            var browserRoot = Path.Combine(installationRoot, "BrowserIntegration");
+            Directory.CreateDirectory(browserRoot);
+            await File.WriteAllBytesAsync(
+                Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
+                [0x4d, 0x5a]);
+
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot);
+
+            var result = await installation.ApplyAsync(
+                package,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.OwnedDamaged, result.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.Preserved, result.Action);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(installationRoot))
+            {
+                Directory.Delete(installationRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task RemoveOwnedPreservesARegistrationWithAdditionalForeignState()
     {
         var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
@@ -202,6 +244,7 @@ public sealed class BrowserIntegrationInstallationTests
             await File.WriteAllBytesAsync(
                 Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
                 [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
 
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
@@ -239,4 +282,14 @@ public sealed class BrowserIntegrationInstallationTests
             }
         }
     }
+
+    private static Task WriteValidHostConfigurationAsync(string browserRoot) =>
+        File.WriteAllTextAsync(
+            Path.Combine(browserRoot, "browser-host.json"),
+            $$"""
+              {
+                "extensionId": "{{BrowserMediaAdapterOptions.ProductionExtensionId}}",
+                "pipeName": "{{BrowserMediaBridgeServer.DefaultPipeName}}"
+              }
+              """);
 }

@@ -75,7 +75,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 registration.ManifestPath,
                 package.NativeMessagingManifestPath,
                 StringComparison.Ordinal) &&
-            File.Exists(package.HostExecutablePath) &&
+            IsPackagePayloadValid(package) &&
             File.Exists(package.NativeMessagingManifestPath) &&
             string.Equals(
                 File.ReadAllText(package.NativeMessagingManifestPath),
@@ -92,7 +92,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 package.NativeMessagingManifestPath,
                 StringComparison.Ordinal))
         {
-            if (!File.Exists(package.HostExecutablePath))
+            if (!IsPackagePayloadValid(package))
             {
                 return new BrowserIntegrationInstallationResult(
                     BrowserIntegrationOwnershipState.OwnedDamaged,
@@ -112,7 +112,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 BrowserIntegrationInstallationAction.Preserved);
         }
 
-        if (!File.Exists(package.HostExecutablePath))
+        if (!IsPackagePayloadValid(package))
         {
             return new BrowserIntegrationInstallationResult(
                 BrowserIntegrationOwnershipState.OwnedDamaged,
@@ -209,6 +209,28 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
             "stdio",
             [$"chrome-extension://{BrowserMediaAdapterOptions.ProductionExtensionId}/"]);
         return JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine;
+    }
+
+    private static bool IsPackagePayloadValid(BrowserIntegrationPackageDescriptor package)
+    {
+        if (!File.Exists(package.HostExecutablePath))
+        {
+            return false;
+        }
+
+        try
+        {
+            BrowserHostPackageConfiguration.Load(package.HostConfigurationPath);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static void WriteManifestAtomically(string manifestPath, string manifest)
