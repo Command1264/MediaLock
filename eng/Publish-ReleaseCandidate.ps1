@@ -153,6 +153,8 @@ New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 $resolvedOutputRoot = (Resolve-Path -LiteralPath $OutputRoot).Path.TrimEnd('\')
 $stagingRoot = Join-Path $resolvedOutputRoot ".MediaLock-Publish-$([Guid]::NewGuid().ToString('N'))"
 $publishRoot = Join-Path $stagingRoot 'publish'
+$browserPayloadRoot = Join-Path $stagingRoot 'browser-integration'
+$browserHostPublishRoot = Join-Path $stagingRoot 'browser-host-publish'
 $stagedArchivePath = Join-Path $stagingRoot $archiveName
 $stagedManifestPath = Join-Path $stagingRoot $manifestName
 $stagedChecksumPath = Join-Path $stagingRoot $checksumName
@@ -162,6 +164,8 @@ $publicationCompleted = $false
 
 try {
     New-Item -ItemType Directory -Path $publishRoot | Out-Null
+    New-Item -ItemType Directory -Path $browserPayloadRoot | Out-Null
+    New-Item -ItemType Directory -Path $browserHostPublishRoot | Out-Null
     $projectPath = Join-Path $repositoryRoot 'src\MediaLock.App\MediaLock.App.csproj'
     & dotnet publish $projectPath `
         --configuration Release `
@@ -194,12 +198,93 @@ try {
     $archive = Get-Item -LiteralPath $stagedArchivePath
     $archiveHash = (Get-FileHash -LiteralPath $stagedArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
 
+    $browserHostProjectPath =
+        Join-Path $repositoryRoot 'src\MediaLock.BrowserHost\MediaLock.BrowserHost.csproj'
+    & dotnet publish $browserHostProjectPath `
+        --configuration Release `
+        --runtime win-x64 `
+        --self-contained true `
+        --output $browserHostPublishRoot `
+        -p:PublishSingleFile=true `
+        -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:PublishTrimmed=false `
+        -p:Version=$Version `
+        -p:AssemblyVersion=$binaryVersion `
+        -p:FileVersion=$binaryVersion `
+        -p:InformationalVersion=$Version `
+        -p:DebugType=embedded
+    if ($LASTEXITCODE -ne 0) {
+        throw "Browser Host publish failed with exit code $LASTEXITCODE."
+    }
+
+    $browserHostPublishedFiles = @(
+        Get-ChildItem -LiteralPath $browserHostPublishRoot -File -Recurse)
+    if ($browserHostPublishedFiles.Count -ne 1 -or
+        $browserHostPublishedFiles[0].Name -ne 'MediaLock.BrowserHost.exe') {
+        $browserHostPublishedNames =
+            ($browserHostPublishedFiles | ForEach-Object FullName) -join ', '
+        throw "Single-file Browser Host publish must contain only MediaLock.BrowserHost.exe. Found: $browserHostPublishedNames"
+    }
+
+    $browserHost = $browserHostPublishedFiles[0]
+    $installedBrowserHostPath = Join-Path $browserPayloadRoot 'MediaLock.BrowserHost.exe'
+    Copy-Item -LiteralPath $browserHost.FullName -Destination $installedBrowserHostPath
+    $browserHost = Get-Item -LiteralPath $installedBrowserHostPath
+    $browserHostHash =
+        (Get-FileHash -LiteralPath $browserHost.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    $extensionId = 'kggfkkiifnclhhmibdglkbdfbacakemn'
+    $pipeName = 'Command1264.MediaLock.Browser.v1'
+    $browserHostConfigurationPath = Join-Path $browserPayloadRoot 'browser-host.json'
+    [ordered]@{
+        extensionId = $extensionId
+        pipeName = $pipeName
+    } |
+        ConvertTo-Json -Depth 2 |
+        Set-Content -LiteralPath $browserHostConfigurationPath -Encoding utf8NoBOM
+    $browserHostConfigurationHash =
+        (Get-FileHash -LiteralPath $browserHostConfigurationPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    $extensionSourceRoot = Join-Path $repositoryRoot 'src\MediaLock.Browser\Extension'
+    $extensionPayloadRoot = Join-Path $browserPayloadRoot 'Extension'
+    $extensionSourcePrefix = $extensionSourceRoot.TrimEnd('\') + '\'
+    $extensionFiles = @(
+        Get-ChildItem -LiteralPath $extensionSourceRoot -File -Recurse |
+            Where-Object { $_.FullName -notmatch '[\\/]tests[\\/]' } |
+            Sort-Object FullName)
+    foreach ($extensionFile in $extensionFiles) {
+        if (-not $extensionFile.FullName.StartsWith(
+            $extensionSourcePrefix,
+            [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Extension file is outside its source root: $($extensionFile.FullName)"
+        }
+
+        $relativePath = $extensionFile.FullName.Substring($extensionSourcePrefix.Length)
+        $destinationPath = Join-Path $extensionPayloadRoot $relativePath
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destinationPath) -Force | Out-Null
+        Copy-Item -LiteralPath $extensionFile.FullName -Destination $destinationPath
+    }
+
+    $extensionFingerprintLines = foreach ($extensionFile in @(
+        Get-ChildItem -LiteralPath $extensionPayloadRoot -File -Recurse |
+            Sort-Object FullName)) {
+        $relativePath = $extensionFile.FullName.Substring(
+            $extensionPayloadRoot.TrimEnd('\').Length + 1).Replace('\', '/')
+        $hash = (Get-FileHash -LiteralPath $extensionFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$relativePath`:$hash"
+    }
+    $extensionFingerprintBytes =
+        [Text.Encoding]::UTF8.GetBytes(($extensionFingerprintLines -join "`n"))
+    $extensionHash = [Convert]::ToHexString(
+        [Security.Cryptography.SHA256]::HashData($extensionFingerprintBytes)).ToLowerInvariant()
+
     $installerScriptPath = Join-Path $repositoryRoot 'installer\MediaLock.iss'
     & $innoCompiler.Path `
         '/Qp' `
         "/DAppVersion=$Version" `
         "/DBinaryVersion=$binaryVersion" `
         "/DPayloadPath=$($executable.FullName)" `
+        "/DBrowserPayloadPath=$browserPayloadRoot" `
         "/DOutputDirectory=$stagingRoot" `
         "/DOutputBaseName=$installerStem" `
         $installerScriptPath
@@ -243,7 +328,7 @@ try {
     }
 
     $manifest = [ordered]@{
-        schemaVersion = 3
+        schemaVersion = 4
         product = 'Media Lock'
         version = $Version
         runtimeIdentifier = 'win-x64'
@@ -277,6 +362,31 @@ try {
             productVersion = $installer.VersionInfo.ProductVersion.Trim()
             fileVersion = $installer.VersionInfo.FileVersion.Trim()
             signed = $false
+        }
+        browserIntegration = [ordered]@{
+            portableIncluded = $false
+            installerIncluded = $true
+            extensionId = $extensionId
+            nativeHost = [ordered]@{
+                fileName = 'BrowserIntegration/MediaLock.BrowserHost.exe'
+                sizeBytes = $browserHost.Length
+                sha256 = $browserHostHash
+                productVersion = $browserHost.VersionInfo.ProductVersion
+                fileVersion = $browserHost.VersionInfo.FileVersion
+                selfContained = $true
+                singleFile = $true
+                signed = $false
+            }
+            configuration = [ordered]@{
+                fileName = 'BrowserIntegration/browser-host.json'
+                sha256 = $browserHostConfigurationHash
+            }
+            extension = [ordered]@{
+                directoryName = 'BrowserIntegration/Extension'
+                fileCount = $extensionFingerprintLines.Count
+                sha256 = $extensionHash
+                enablement = 'manual'
+            }
         }
     }
     $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stagedManifestPath -Encoding utf8NoBOM

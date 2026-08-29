@@ -135,7 +135,7 @@ try {
         "Installer checksum was not created: $installerChecksumPath"
 
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    Assert-Condition ($manifest.schemaVersion -eq 3) 'Manifest schemaVersion must be 3.'
+    Assert-Condition ($manifest.schemaVersion -eq 4) 'Manifest schemaVersion must be 4.'
     Assert-Condition ($manifest.product -eq 'Media Lock') 'Manifest product must be Media Lock.'
     Assert-Condition ($manifest.version -eq $version) "Manifest version must be $version."
     Assert-Condition ($manifest.runtimeIdentifier -eq 'win-x64') 'Manifest runtimeIdentifier must be win-x64.'
@@ -189,12 +189,18 @@ try {
     $rcVersion = '0.3.0-rc.99'
     $rcInstallerStem = "MediaLock-Setup-$rcVersion-win-x64-test"
     $rcInstallerPath = Join-Path $artifactOutputRoot "$rcInstallerStem.exe"
+    $rcBrowserPayloadRoot = Join-Path $artifactOutputRoot 'rc-browser-payload'
+    New-Item -ItemType Directory -Path $rcBrowserPayloadRoot | Out-Null
+    [IO.File]::WriteAllText(
+        (Join-Path $rcBrowserPayloadRoot 'MediaLock.BrowserHost.exe'),
+        'test-host')
     $installerScriptPath = Join-Path $isolatedSourceRoot 'installer\MediaLock.iss'
     & $InnoCompilerPath `
         '/Qp' `
         "/DAppVersion=$rcVersion" `
         '/DBinaryVersion=0.3.0.0' `
         "/DPayloadPath=$($archiveFiles[0].FullName)" `
+        "/DBrowserPayloadPath=$rcBrowserPayloadRoot" `
         "/DOutputDirectory=$artifactOutputRoot" `
         "/DOutputBaseName=$rcInstallerStem" `
         $installerScriptPath

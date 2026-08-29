@@ -7,6 +7,9 @@
 #ifndef PayloadPath
   #error PayloadPath must be supplied by the release script.
 #endif
+#ifndef BrowserPayloadPath
+  #error BrowserPayloadPath must be supplied by the release script.
+#endif
 #ifndef OutputDirectory
   #error OutputDirectory must be supplied by the release script.
 #endif
@@ -56,6 +59,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; Flags: ignoreversion
+Source: "{#BrowserPayloadPath}\*"; DestDir: "{app}\BrowserIntegration"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"

@@ -1,0 +1,81 @@
+[CmdletBinding()]
+param(
+    [string] $InnoCompilerPath = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+function Assert-Condition {
+    param(
+        [Parameter(Mandatory)]
+        [bool] $Condition,
+
+        [Parameter(Mandatory)]
+        [string] $Message
+    )
+
+    if (-not $Condition) {
+        throw $Message
+    }
+}
+
+$repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$temporaryRoot = Join-Path `
+    ([IO.Path]::GetTempPath()) `
+    "MediaLock-InstalledBrowserPackage-Test-$([Guid]::NewGuid().ToString('N'))"
+$version = '0.3.1-rc.1'
+
+try {
+    New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
+    & (Join-Path $repositoryRoot 'eng\Publish-ReleaseCandidate.ps1') `
+        -Version $version `
+        -OutputRoot $temporaryRoot `
+        -InnoCompilerPath $InnoCompilerPath `
+        -AllowDirty | Out-Null
+
+    $manifestPath = Join-Path $temporaryRoot "MediaLock-$version-win-x64.manifest.json"
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    Assert-Condition ($manifest.schemaVersion -eq 4) `
+        'Installed Browser Integration requires artifact manifest schema 4.'
+    Assert-Condition ($manifest.browserIntegration.portableIncluded -eq $false) `
+        'The portable ZIP must remain independent of installed Browser Integration.'
+    Assert-Condition ($manifest.browserIntegration.installerIncluded -eq $true) `
+        'Setup must include installed Browser Integration.'
+    Assert-Condition ($manifest.browserIntegration.extensionId -eq `
+        'kggfkkiifnclhhmibdglkbdfbacakemn') `
+        'The artifact must retain the pinned production Extension ID.'
+    Assert-Condition ($manifest.browserIntegration.nativeHost.fileName -eq `
+        'BrowserIntegration/MediaLock.BrowserHost.exe') `
+        'The artifact must record the stable installed Native Host path.'
+    Assert-Condition ($manifest.browserIntegration.nativeHost.selfContained -eq $true) `
+        'The installed Native Host must be self-contained.'
+    Assert-Condition ($manifest.browserIntegration.nativeHost.singleFile -eq $true) `
+        'The installed Native Host must be one executable.'
+    Assert-Condition ($manifest.browserIntegration.nativeHost.sha256 -match '^[0-9a-f]{64}$') `
+        'The artifact must record the installed Native Host SHA-256.'
+    Assert-Condition ($manifest.browserIntegration.extension.fileCount -gt 0) `
+        'The installed Extension payload must contain files.'
+    Assert-Condition ($manifest.browserIntegration.extension.sha256 -match '^[0-9a-f]{64}$') `
+        'The artifact must record one deterministic Extension tree hash.'
+
+    $archivePath = Join-Path $temporaryRoot "MediaLock-$version-win-x64.zip"
+    $expandedRoot = Join-Path $temporaryRoot 'portable'
+    Expand-Archive -LiteralPath $archivePath -DestinationPath $expandedRoot
+    $portableFiles = @(Get-ChildItem -LiteralPath $expandedRoot -File -Recurse)
+    Assert-Condition ($portableFiles.Count -eq 1 -and $portableFiles[0].Name -eq 'MediaLock.exe') `
+        'The portable ZIP must continue to contain only MediaLock.exe.'
+}
+finally {
+    $resolvedTemporaryParent = (Resolve-Path ([IO.Path]::GetTempPath())).Path.TrimEnd('\')
+    if (Test-Path -LiteralPath $temporaryRoot) {
+        $resolvedTemporaryRoot = (Resolve-Path -LiteralPath $temporaryRoot).Path
+        if (-not $resolvedTemporaryRoot.StartsWith(
+            $resolvedTemporaryParent + [IO.Path]::DirectorySeparatorChar,
+            [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Refusing to remove test output outside the temporary directory: $resolvedTemporaryRoot"
+        }
+
+        Remove-Item -LiteralPath $resolvedTemporaryRoot -Recurse -Force
+    }
+}
