@@ -20,6 +20,7 @@ using MediaLock.Core.Media;
 using MediaLock.Windows.Input;
 using MediaLock.Windows;
 using MediaLock.Browser;
+using MediaLock.Browser.Installation;
 using Microsoft.Win32;
 
 namespace MediaLock.App;
@@ -49,11 +50,37 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (IsBrowserIntegrationInstallCommand(e.Args))
+        {
+            try
+            {
+                var exitCode = await RunBrowserIntegrationInstallCommandAsync(
+                    e.Args,
+                    new BrowserIntegrationInstallation(),
+                    AppContext.BaseDirectory,
+                    CancellationToken.None);
+                Shutdown(exitCode);
+            }
+            catch (Exception exception)
+            {
+                BoundedDiagnosticTrace.WriteFailure(
+                    "app.browser_integration_install",
+                    exception);
+                Shutdown(1);
+            }
+
+            return;
+        }
+
         if (IsUninstallCleanupCommand(e.Args))
         {
             try
             {
                 await new RegistryLoginStartupManager().RemoveIfOwnedAsync(
+                    CancellationToken.None);
+                await RunBrowserIntegrationUninstallCleanupAsync(
+                    new BrowserIntegrationInstallation(),
+                    AppContext.BaseDirectory,
                     CancellationToken.None);
                 Shutdown();
             }
@@ -209,6 +236,45 @@ public partial class App : System.Windows.Application
 
     internal static bool IsUninstallCleanupCommand(IReadOnlyList<string> arguments) =>
         arguments.Contains("--uninstall-cleanup", StringComparer.OrdinalIgnoreCase);
+
+    internal static bool IsBrowserIntegrationInstallCommand(IReadOnlyList<string> arguments) =>
+        arguments.Contains("--install-browser-integration", StringComparer.OrdinalIgnoreCase);
+
+    internal static async Task<int> RunBrowserIntegrationInstallCommandAsync(
+        IReadOnlyList<string> arguments,
+        IBrowserIntegrationInstallation installation,
+        string installationRoot,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(installation);
+        if (!IsBrowserIntegrationInstallCommand(arguments))
+        {
+            throw new ArgumentException(
+                "The Browser Integration install command was not supplied.",
+                nameof(arguments));
+        }
+
+        var result = await installation.ApplyAsync(
+            BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot),
+            BrowserIntegrationInstallationIntent.Ensure,
+            cancellationToken);
+        return result.OwnershipState == BrowserIntegrationOwnershipState.OwnedCurrent
+            ? 0
+            : 2;
+    }
+
+    internal static async Task RunBrowserIntegrationUninstallCleanupAsync(
+        IBrowserIntegrationInstallation installation,
+        string installationRoot,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(installation);
+        await installation.ApplyAsync(
+            BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot),
+            BrowserIntegrationInstallationIntent.RemoveOwned,
+            cancellationToken);
+    }
 
     private void OnMainWindowClosing(object? sender, CancelEventArgs e)
     {

@@ -66,6 +66,8 @@ Source: "{#BrowserPayloadPath}\*"; DestDir: "{app}\BrowserIntegration"; \
 Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
 
 [Run]
+Filename: "{app}\MediaLock.exe"; Parameters: "--install-browser-integration"; \
+    Flags: runhidden waituntilterminated
 Filename: "{app}\MediaLock.exe"; Description: "{cm:LaunchProgram,Media Lock}"; \
     Flags: nowait postinstall skipifsilent
 
