@@ -283,6 +283,51 @@ public sealed class BrowserIntegrationInstallationTests
         }
     }
 
+    [Fact]
+    public async Task EnsureRollsBackTheManifestWhenRegistrationCreationFails()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var installationRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+
+        try
+        {
+            Registry.CurrentUser.CreateSubKey(registrySubKey, writable: true).Dispose();
+            using var readOnlyRoot = Registry.CurrentUser.OpenSubKey(registrySubKey, writable: false)!;
+            var browserRoot = Path.Combine(installationRoot, "BrowserIntegration");
+            var manifestPath = Path.Combine(browserRoot, "native-host-manifest.json");
+            Directory.CreateDirectory(browserRoot);
+            await File.WriteAllBytesAsync(
+                Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
+                [0x4d, 0x5a]);
+            await WriteValidHostConfigurationAsync(browserRoot);
+
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                readOnlyRoot,
+                "NativeMessagingHosts");
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot);
+
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
+                await installation.ApplyAsync(
+                    package,
+                    BrowserIntegrationInstallationIntent.Ensure,
+                    CancellationToken.None));
+
+            Assert.False(File.Exists(manifestPath));
+            Assert.Null(readOnlyRoot.OpenSubKey(
+                $"NativeMessagingHosts\\{BrowserIntegrationInstallation.NativeMessagingHostName}"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(installationRoot))
+            {
+                Directory.Delete(installationRoot, recursive: true);
+            }
+        }
+    }
+
     private static Task WriteValidHostConfigurationAsync(string browserRoot) =>
         File.WriteAllTextAsync(
             Path.Combine(browserRoot, "browser-host.json"),

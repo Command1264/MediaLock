@@ -119,14 +119,25 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 BrowserIntegrationInstallationAction.Preserved);
         }
 
+        var previousManifest = File.Exists(package.NativeMessagingManifestPath)
+            ? File.ReadAllBytes(package.NativeMessagingManifestPath)
+            : null;
         WriteManifestAtomically(package.NativeMessagingManifestPath, expectedManifest);
-        using var createdKey = registryHive.CreateSubKey(registryPath, writable: true)
-            ?? throw new InvalidOperationException(
-                $"Could not create the current-user Native Messaging key '{registryPath}'.");
-        createdKey.SetValue(
-            string.Empty,
-            package.NativeMessagingManifestPath,
-            RegistryValueKind.String);
+        try
+        {
+            using var createdKey = registryHive.CreateSubKey(registryPath, writable: true)
+                ?? throw new InvalidOperationException(
+                    $"Could not create the current-user Native Messaging key '{registryPath}'.");
+            createdKey.SetValue(
+                string.Empty,
+                package.NativeMessagingManifestPath,
+                RegistryValueKind.String);
+        }
+        catch
+        {
+            RestoreManifest(package.NativeMessagingManifestPath, previousManifest);
+            throw;
+        }
 
         return new BrowserIntegrationInstallationResult(
             BrowserIntegrationOwnershipState.OwnedCurrent,
@@ -235,17 +246,35 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
     private static void WriteManifestAtomically(string manifestPath, string manifest)
     {
-        var manifestDirectory = Path.GetDirectoryName(manifestPath)
+        WriteFileAtomically(
+            manifestPath,
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(manifest));
+    }
+
+    private static void RestoreManifest(string manifestPath, byte[]? previousManifest)
+    {
+        if (previousManifest is null)
+        {
+            File.Delete(manifestPath);
+            return;
+        }
+
+        WriteFileAtomically(manifestPath, previousManifest);
+    }
+
+    private static void WriteFileAtomically(string path, byte[] contents)
+    {
+        var manifestDirectory = Path.GetDirectoryName(path)
             ?? throw new InvalidOperationException("The Native Messaging manifest path has no parent directory.");
         Directory.CreateDirectory(manifestDirectory);
         var temporaryPath = Path.Combine(
             manifestDirectory,
-            $".{Path.GetFileName(manifestPath)}.{Guid.NewGuid():N}.tmp");
+            $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
 
         try
         {
-            File.WriteAllText(temporaryPath, manifest, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            File.Move(temporaryPath, manifestPath, overwrite: true);
+            File.WriteAllBytes(temporaryPath, contents);
+            File.Move(temporaryPath, path, overwrite: true);
         }
         finally
         {
