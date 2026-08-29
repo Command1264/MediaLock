@@ -54,11 +54,15 @@ public partial class App : System.Windows.Application
         {
             try
             {
-                var exitCode = await RunBrowserIntegrationInstallCommandAsync(
-                    e.Args,
-                    new BrowserIntegrationInstallation(),
-                    AppContext.BaseDirectory,
-                    CancellationToken.None);
+                var package = BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                    AppContext.BaseDirectory);
+                var exitCode = package is null
+                    ? 2
+                    : await RunBrowserIntegrationInstallCommandAsync(
+                        e.Args,
+                        new BrowserIntegrationInstallation(),
+                        package,
+                        CancellationToken.None);
                 Shutdown(exitCode);
             }
             catch (Exception exception)
@@ -78,10 +82,15 @@ public partial class App : System.Windows.Application
             {
                 await new RegistryLoginStartupManager().RemoveIfOwnedAsync(
                     CancellationToken.None);
-                await RunBrowserIntegrationUninstallCleanupAsync(
-                    new BrowserIntegrationInstallation(),
-                    AppContext.BaseDirectory,
-                    CancellationToken.None);
+                var package = BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                    AppContext.BaseDirectory);
+                if (package is not null)
+                {
+                    await RunBrowserIntegrationUninstallCleanupAsync(
+                        new BrowserIntegrationInstallation(),
+                        package,
+                        CancellationToken.None);
+                }
                 Shutdown();
             }
             catch (Exception exception)
@@ -108,6 +117,12 @@ public partial class App : System.Windows.Application
                 Shutdown();
                 return;
             }
+
+            await TryRepairInstalledBrowserIntegrationAsync(
+                new BrowserIntegrationInstallation(),
+                BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                    AppContext.BaseDirectory),
+                CancellationToken.None);
 
             systemLifecycle = new SystemLifecycle();
             var gsmtcAdapter = new GsmtcMediaAdapter(systemLifecycle);
@@ -243,11 +258,12 @@ public partial class App : System.Windows.Application
     internal static async Task<int> RunBrowserIntegrationInstallCommandAsync(
         IReadOnlyList<string> arguments,
         IBrowserIntegrationInstallation installation,
-        string installationRoot,
+        BrowserIntegrationPackageDescriptor package,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(installation);
+        ArgumentNullException.ThrowIfNull(package);
         if (!IsBrowserIntegrationInstallCommand(arguments))
         {
             throw new ArgumentException(
@@ -256,7 +272,7 @@ public partial class App : System.Windows.Application
         }
 
         var result = await installation.ApplyAsync(
-            BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot),
+            package,
             BrowserIntegrationInstallationIntent.Ensure,
             cancellationToken);
         return result.OwnershipState == BrowserIntegrationOwnershipState.OwnedCurrent
@@ -266,14 +282,41 @@ public partial class App : System.Windows.Application
 
     internal static async Task RunBrowserIntegrationUninstallCleanupAsync(
         IBrowserIntegrationInstallation installation,
-        string installationRoot,
+        BrowserIntegrationPackageDescriptor package,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(installation);
+        ArgumentNullException.ThrowIfNull(package);
         await installation.ApplyAsync(
-            BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot),
+            package,
             BrowserIntegrationInstallationIntent.RemoveOwned,
             cancellationToken);
+    }
+
+    internal static async Task TryRepairInstalledBrowserIntegrationAsync(
+        IBrowserIntegrationInstallation installation,
+        BrowserIntegrationPackageDescriptor? package,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(installation);
+        if (package is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await installation.ApplyAsync(
+                package,
+                BrowserIntegrationInstallationIntent.Ensure,
+                cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            BoundedDiagnosticTrace.WriteFailure(
+                "app.browser_integration_startup_repair",
+                exception);
+        }
     }
 
     private void OnMainWindowClosing(object? sender, CancelEventArgs e)

@@ -1,3 +1,5 @@
+using Microsoft.Win32;
+
 namespace MediaLock.Browser.Installation;
 
 public enum BrowserIntegrationInstallationIntent
@@ -30,6 +32,9 @@ public sealed record BrowserIntegrationInstallationResult(
 
 public sealed record BrowserIntegrationPackageDescriptor
 {
+    private const string DefaultUninstallRegistryPath =
+        @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{f52fcb56-6161-4695-89e7-00ee59069827}_is1";
+    private const string ApplicationFileName = "MediaLock.exe";
     private const string BrowserIntegrationDirectoryName = "BrowserIntegration";
     private const string HostFileName = "MediaLock.BrowserHost.exe";
     private const string HostConfigurationFileName = "browser-host.json";
@@ -54,7 +59,62 @@ public sealed record BrowserIntegrationPackageDescriptor
 
     internal string NativeMessagingManifestPath { get; }
 
-    public static BrowserIntegrationPackageDescriptor FromInstallationRoot(string installationRoot)
+    internal static BrowserIntegrationPackageDescriptor FromInstallationRoot(string installationRoot)
+    {
+        var canonicalRoot = CanonicalizeInstallationRoot(installationRoot);
+        return new BrowserIntegrationPackageDescriptor(canonicalRoot);
+    }
+
+    public static BrowserIntegrationPackageDescriptor? TryFromInstalledApplicationRoot(
+        string installationRoot) =>
+        TryFromInstalledApplicationRoot(
+            installationRoot,
+            Registry.CurrentUser,
+            DefaultUninstallRegistryPath);
+
+    internal static BrowserIntegrationPackageDescriptor? TryFromInstalledApplicationRoot(
+        string installationRoot,
+        RegistryKey registryHive,
+        string uninstallRegistryPath)
+    {
+        ArgumentNullException.ThrowIfNull(registryHive);
+        ArgumentException.ThrowIfNullOrWhiteSpace(uninstallRegistryPath);
+        var canonicalRoot = CanonicalizeInstallationRoot(installationRoot);
+        if (!File.Exists(Path.Combine(canonicalRoot, ApplicationFileName)))
+        {
+            return null;
+        }
+
+        using var uninstallKey = registryHive.OpenSubKey(uninstallRegistryPath, writable: false);
+        if (uninstallKey?.GetValue("InstallLocation") is not string installedLocation ||
+            string.IsNullOrWhiteSpace(installedLocation))
+        {
+            return null;
+        }
+
+        string canonicalInstalledLocation;
+        try
+        {
+            canonicalInstalledLocation = CanonicalizeInstallationRoot(installedLocation);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+
+        return string.Equals(
+                canonicalRoot,
+                canonicalInstalledLocation,
+                StringComparison.OrdinalIgnoreCase)
+            ? new BrowserIntegrationPackageDescriptor(canonicalRoot)
+            : null;
+    }
+
+    private static string CanonicalizeInstallationRoot(string installationRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(installationRoot);
         if (!Path.IsPathFullyQualified(installationRoot))
@@ -64,8 +124,7 @@ public sealed record BrowserIntegrationPackageDescriptor
                 nameof(installationRoot));
         }
 
-        var canonicalRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installationRoot));
-        return new BrowserIntegrationPackageDescriptor(canonicalRoot);
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(installationRoot));
     }
 }
 

@@ -38,14 +38,15 @@ public sealed class AppDiagnosticTests
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
                 registrySubKey);
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot);
 
             var exitCode = await App.RunBrowserIntegrationInstallCommandAsync(
                 [argument],
                 installation,
-                installationRoot,
+                package,
                 CancellationToken.None);
             var current = await installation.ApplyAsync(
-                BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot),
+                package,
                 BrowserIntegrationInstallationIntent.Ensure,
                 CancellationToken.None);
 
@@ -90,7 +91,7 @@ public sealed class AppDiagnosticTests
 
             await App.RunBrowserIntegrationUninstallCleanupAsync(
                 installation,
-                installationRoot,
+                package,
                 CancellationToken.None);
             var removed = await installation.ApplyAsync(
                 package,
@@ -121,12 +122,57 @@ public sealed class AppDiagnosticTests
         Assert.Null(exception);
     }
 
+    [Fact]
+    public async Task InstalledBrowserIntegrationStartupRepairIsContained()
+    {
+        var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+            Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+        var installation = new ThrowingBrowserIntegrationInstallation();
+
+        var exception = await Record.ExceptionAsync(async () =>
+            await App.TryRepairInstalledBrowserIntegrationAsync(
+                installation,
+                package,
+                CancellationToken.None));
+
+        Assert.Null(exception);
+        Assert.Equal(1, installation.CallCount);
+    }
+
+    [Fact]
+    public async Task PortableStartupDoesNotAttemptBrowserIntegrationRepair()
+    {
+        var installation = new ThrowingBrowserIntegrationInstallation();
+
+        await App.TryRepairInstalledBrowserIntegrationAsync(
+            installation,
+            package: null,
+            CancellationToken.None);
+
+        Assert.Equal(0, installation.CallCount);
+    }
+
     private sealed class ThrowingDiagnosticLog : IDiagnosticLog
     {
         public ValueTask WriteAsync(
             DiagnosticEvent diagnosticEvent,
             CancellationToken cancellationToken) =>
             ValueTask.FromException(new IOException("diagnostic unavailable"));
+    }
+
+    private sealed class ThrowingBrowserIntegrationInstallation : IBrowserIntegrationInstallation
+    {
+        public int CallCount { get; private set; }
+
+        public Task<BrowserIntegrationInstallationResult> ApplyAsync(
+            BrowserIntegrationPackageDescriptor package,
+            BrowserIntegrationInstallationIntent intent,
+            CancellationToken cancellationToken)
+        {
+            CallCount++;
+            return Task.FromException<BrowserIntegrationInstallationResult>(
+                new IOException("Browser Integration registration is unavailable."));
+        }
     }
 
     private static Task WriteValidHostConfigurationAsync(string browserRoot) =>
