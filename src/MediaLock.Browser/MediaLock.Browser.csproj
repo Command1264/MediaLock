@@ -11,4 +11,8 @@
     <ProjectReference Include="..\MediaLock.Core\MediaLock.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="MediaLock.Browser.Tests" />
+  </ItemGroup>
+
 </Project>

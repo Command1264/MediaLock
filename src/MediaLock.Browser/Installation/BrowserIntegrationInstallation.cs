@@ -1,0 +1,190 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Win32;
+
+namespace MediaLock.Browser.Installation;
+
+public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstallation
+{
+    internal const string NativeMessagingHostName = "com.command1264.medialock.browser";
+
+    private const string DefaultRegistryRoot = @"Software\Google\Chrome\NativeMessagingHosts";
+    private static readonly JsonSerializerOptions ManifestSerializerOptions = new()
+    {
+        WriteIndented = true,
+    };
+
+    private readonly RegistryKey registryHive;
+    private readonly string registryRoot;
+
+    public BrowserIntegrationInstallation()
+        : this(Registry.CurrentUser, DefaultRegistryRoot)
+    {
+    }
+
+    internal BrowserIntegrationInstallation(RegistryKey registryHive, string registryRoot)
+    {
+        this.registryHive = registryHive ?? throw new ArgumentNullException(nameof(registryHive));
+        ArgumentException.ThrowIfNullOrWhiteSpace(registryRoot);
+        this.registryRoot = registryRoot;
+    }
+
+    public Task<BrowserIntegrationInstallationResult> ApplyAsync(
+        BrowserIntegrationPackageDescriptor package,
+        BrowserIntegrationInstallationIntent intent,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var expectedManifest = CreateManifest(package.HostExecutablePath);
+        var registryPath = $@"{registryRoot}\{NativeMessagingHostName}";
+        using var existingKey = registryHive.OpenSubKey(registryPath, writable: false);
+        var registeredManifest = existingKey?.GetValue(string.Empty) as string;
+
+        return intent switch
+        {
+            BrowserIntegrationInstallationIntent.Ensure => Task.FromResult(Ensure(
+                package,
+                registryPath,
+                registeredManifest,
+                expectedManifest)),
+            BrowserIntegrationInstallationIntent.RemoveOwned => Task.FromResult(RemoveOwned(
+                package,
+                registryPath,
+                registeredManifest,
+                expectedManifest)),
+            _ => throw new ArgumentOutOfRangeException(nameof(intent), intent, null),
+        };
+    }
+
+    private BrowserIntegrationInstallationResult Ensure(
+        BrowserIntegrationPackageDescriptor package,
+        string registryPath,
+        string? registeredManifest,
+        string expectedManifest)
+    {
+        if (string.Equals(
+                registeredManifest,
+                package.NativeMessagingManifestPath,
+                StringComparison.Ordinal) &&
+            File.Exists(package.HostExecutablePath) &&
+            File.Exists(package.NativeMessagingManifestPath) &&
+            string.Equals(
+                File.ReadAllText(package.NativeMessagingManifestPath),
+                expectedManifest,
+                StringComparison.Ordinal))
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.OwnedCurrent,
+                BrowserIntegrationInstallationAction.NoChange);
+        }
+
+        if (registeredManifest is not null)
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.Foreign,
+                BrowserIntegrationInstallationAction.Preserved);
+        }
+
+        if (!File.Exists(package.HostExecutablePath))
+        {
+            throw new FileNotFoundException(
+                "The installed Browser Host executable is missing.",
+                package.HostExecutablePath);
+        }
+
+        WriteManifestAtomically(package.NativeMessagingManifestPath, expectedManifest);
+        using var createdKey = registryHive.CreateSubKey(registryPath, writable: true)
+            ?? throw new InvalidOperationException(
+                $"Could not create the current-user Native Messaging key '{registryPath}'.");
+        createdKey.SetValue(
+            string.Empty,
+            package.NativeMessagingManifestPath,
+            RegistryValueKind.String);
+
+        return new BrowserIntegrationInstallationResult(
+            BrowserIntegrationOwnershipState.OwnedCurrent,
+            BrowserIntegrationInstallationAction.Installed);
+    }
+
+    private BrowserIntegrationInstallationResult RemoveOwned(
+        BrowserIntegrationPackageDescriptor package,
+        string registryPath,
+        string? registeredManifest,
+        string expectedManifest)
+    {
+        if (registeredManifest is null)
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.Absent,
+                BrowserIntegrationInstallationAction.NoChange);
+        }
+
+        if (!string.Equals(
+                registeredManifest,
+                package.NativeMessagingManifestPath,
+                StringComparison.Ordinal))
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.Foreign,
+                BrowserIntegrationInstallationAction.Preserved);
+        }
+
+        if (!File.Exists(package.NativeMessagingManifestPath) ||
+            !string.Equals(
+                File.ReadAllText(package.NativeMessagingManifestPath),
+                expectedManifest,
+                StringComparison.Ordinal))
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.OwnedDamaged,
+                BrowserIntegrationInstallationAction.Preserved);
+        }
+
+        registryHive.DeleteSubKeyTree(registryPath, throwOnMissingSubKey: false);
+        File.Delete(package.NativeMessagingManifestPath);
+        return new BrowserIntegrationInstallationResult(
+            BrowserIntegrationOwnershipState.Absent,
+            BrowserIntegrationInstallationAction.Removed);
+    }
+
+    private static string CreateManifest(string hostExecutablePath)
+    {
+        var manifest = new NativeMessagingManifest(
+            NativeMessagingHostName,
+            "Media Lock page-level browser media bridge",
+            hostExecutablePath,
+            "stdio",
+            [$"chrome-extension://{BrowserMediaAdapterOptions.ProductionExtensionId}/"]);
+        return JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine;
+    }
+
+    private static void WriteManifestAtomically(string manifestPath, string manifest)
+    {
+        var manifestDirectory = Path.GetDirectoryName(manifestPath)
+            ?? throw new InvalidOperationException("The Native Messaging manifest path has no parent directory.");
+        Directory.CreateDirectory(manifestDirectory);
+        var temporaryPath = Path.Combine(
+            manifestDirectory,
+            $".{Path.GetFileName(manifestPath)}.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            File.WriteAllText(temporaryPath, manifest, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(temporaryPath, manifestPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+
+    private sealed record NativeMessagingManifest(
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("description")] string Description,
+        [property: JsonPropertyName("path")] string Path,
+        [property: JsonPropertyName("type")] string Type,
+        [property: JsonPropertyName("allowed_origins")] IReadOnlyList<string> AllowedOrigins);
+}
