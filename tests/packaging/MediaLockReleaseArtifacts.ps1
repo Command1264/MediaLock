@@ -229,6 +229,67 @@ function Get-MediaLockUninstallRegistrationSnapshot {
     ConvertTo-Json -InputObject $snapshots -Depth 8 -Compress
 }
 
+function Get-MediaLockNativeMessagingRegistrationSnapshot {
+    $path =
+        'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.command1264.medialock.browser'
+    if (-not (Test-Path -LiteralPath $path)) {
+        return $null
+    }
+
+    $key = Get-Item -LiteralPath $path
+    [pscustomobject][ordered]@{
+        defaultValue = [string]$key.GetValue('')
+        valueNames = @($key.GetValueNames() | Sort-Object)
+        subKeyNames = @($key.GetSubKeyNames() | Sort-Object)
+    } | ConvertTo-Json -Depth 4 -Compress
+}
+
+function Get-MediaLockBrowserIntegrationSnapshot {
+    param(
+        [Parameter(Mandatory)]
+        [string] $InstalledExe
+    )
+
+    $installRoot = Split-Path -Parent $InstalledExe
+    $browserRoot = Join-Path $installRoot 'BrowserIntegration'
+    if (-not (Test-Path -LiteralPath $browserRoot -PathType Container)) {
+        return $null
+    }
+
+    $extensionRoot = Join-Path $browserRoot 'Extension'
+    $extensionEntries = @(
+        Get-ChildItem -LiteralPath $extensionRoot -File -Recurse |
+            Sort-Object FullName |
+            ForEach-Object {
+                $relativePath = $_.FullName.Substring(
+                    $extensionRoot.TrimEnd('\').Length + 1).Replace('\', '/')
+                $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                "${relativePath}:$hash"
+            }
+    )
+    $extensionFingerprintBytes = [Text.Encoding]::UTF8.GetBytes(($extensionEntries -join "`n"))
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+        $extensionFingerprintHash = [BitConverter]::ToString(
+            $sha256.ComputeHash($extensionFingerprintBytes)).Replace('-', '').ToLowerInvariant()
+    }
+    finally {
+        $sha256.Dispose()
+    }
+    [pscustomobject][ordered]@{
+        hostSha256 = Get-MediaLockFileSha256 -Path (
+            Join-Path $browserRoot 'MediaLock.BrowserHost.exe')
+        configurationSha256 = Get-MediaLockFileSha256 -Path (
+            Join-Path $browserRoot 'browser-host.json')
+        receiptSha256 = Get-MediaLockFileSha256 -Path (
+            Join-Path $browserRoot 'browser-package.json')
+        nativeManifestSha256 = Get-MediaLockFileSha256 -Path (
+            Join-Path $browserRoot 'native-host-manifest.json')
+        extensionFileCount = $extensionEntries.Count
+        extensionSha256 = $extensionFingerprintHash
+    } | ConvertTo-Json -Depth 4 -Compress
+}
+
 function Get-MediaLockInstalledStateSnapshot {
     param(
         [Parameter(Mandatory)]
@@ -253,6 +314,8 @@ function Get-MediaLockInstalledStateSnapshot {
     $startupProperty = (Get-ItemProperty -Path $RunKey).PSObject.Properties['MediaLock']
     [pscustomobject][ordered]@{
         payloadSha256 = Get-MediaLockFileSha256 -Path $InstalledExe
+        browserIntegration = Get-MediaLockBrowserIntegrationSnapshot -InstalledExe $InstalledExe
+        nativeMessagingRegistration = Get-MediaLockNativeMessagingRegistrationSnapshot
         shortcutSha256 = Get-MediaLockFileSha256 -Path $ShortcutPath
         uninstallRegistration = Get-MediaLockUninstallRegistrationSnapshot
         startupValue = if ($null -eq $startupProperty) { $null } else { [string]$startupProperty.Value }
@@ -276,6 +339,8 @@ function Assert-MediaLockInstalledStateUnchanged {
 
     $fields = [ordered]@{
         payloadSha256 = 'installed payload'
+        browserIntegration = 'installed Browser Integration payload'
+        nativeMessagingRegistration = 'Native Messaging registration'
         shortcutSha256 = 'Start Menu shortcut'
         uninstallRegistration = 'uninstall registration'
         startupValue = 'login-startup command'

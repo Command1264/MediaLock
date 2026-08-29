@@ -139,6 +139,13 @@ Assert-Condition ([string]::Equals(
     [StringComparison]::Ordinal)) 'Upgrade changed the login-startup command.'
 $postUpgradePayloadSha256 =
     (Get-FileHash -LiteralPath $installedExe -Algorithm SHA256).Hash.ToLowerInvariant()
+$postUpgradeSnapshot = Get-MediaLockInstalledStateSnapshot `
+    -InstalledExe $installedExe `
+    -ShortcutPath $shortcut `
+    -RunKey $runKey `
+    -SettingsPath $settingsPath `
+    -StatePath $statePath `
+    -RetainedMarkerPath $retainedMarker
 
 $repair = Invoke-Installer -Path $newerInstaller
 Assert-Condition ($repair.ExitCode -eq 0) `
@@ -167,13 +174,18 @@ Assert-Condition ([string]::Equals(
     [string]$repairStartupProperty.Value,
     $expectedStartupValue,
     [StringComparison]::Ordinal)) 'Same-version repair changed the login-startup command.'
-$preDowngradeSnapshot = Get-MediaLockInstalledStateSnapshot `
+$postRepairSnapshot = Get-MediaLockInstalledStateSnapshot `
     -InstalledExe $installedExe `
     -ShortcutPath $shortcut `
     -RunKey $runKey `
     -SettingsPath $settingsPath `
     -StatePath $statePath `
     -RetainedMarkerPath $retainedMarker
+Assert-MediaLockInstalledStateUnchanged `
+    -Expected $postUpgradeSnapshot `
+    -Actual $postRepairSnapshot `
+    -Context 'Same-version repair'
+$preDowngradeSnapshot = $postRepairSnapshot
 
 $downgrade = Invoke-Installer -Path $olderInstaller
 $postDowngradeEntries = @(Get-MediaLockUninstallEntries)
