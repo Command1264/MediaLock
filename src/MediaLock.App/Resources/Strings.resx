@@ -200,5 +200,8 @@
   <data name="Problem_MediaInputStartupFailed" xml:space="preserve"><value>Global media-key interception could not start. In-app controls remain available, but Windows will handle physical media keys.</value></data>
   <data name="Problem_MediaInputStopped" xml:space="preserve"><value>Global media-key interception stopped. In-app controls remain available, but Windows will handle physical media keys.</value></data>
   <data name="Problem_TargetAuthorizationRevokeFailed" xml:space="preserve"><value>Browser target access could not be revoked. Reload the Extension and try again.</value></data>
+  <data name="Problem_BrowserIntegrationRegistrationConflict" xml:space="preserve"><value>Browser Integration registration belongs to another installation. Remove that registration or reinstall its owner, then repair Media Lock.</value></data>
+  <data name="Problem_BrowserIntegrationPayloadDamaged" xml:space="preserve"><value>The installed Browser Integration files are incomplete or invalid. Repair or reinstall Media Lock.</value></data>
+  <data name="Problem_BrowserIntegrationRegistrationFailed" xml:space="preserve"><value>Browser Integration registration could not be repaired. GSMTC controls remain available; repair Media Lock and try again.</value></data>
   <data name="Problem_PlaybackCorrectionFailed" xml:space="preserve"><value>Playback could not be confirmed after two corrections. Turn Keep Playing off or play the target before enabling it again.</value></data>
 </root>

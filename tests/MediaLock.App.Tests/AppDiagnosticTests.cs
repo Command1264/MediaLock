@@ -1,5 +1,6 @@
 using MediaLock.Browser;
 using MediaLock.Browser.Installation;
+using MediaLock.Application;
 using MediaLock.Core.Diagnostics;
 using Microsoft.Win32;
 using Xunit;
@@ -129,14 +130,16 @@ public sealed class AppDiagnosticTests
             Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
         var installation = new ThrowingBrowserIntegrationInstallation();
 
+        MediaLockProblem? problem = null;
         var exception = await Record.ExceptionAsync(async () =>
-            await App.TryRepairInstalledBrowserIntegrationAsync(
+            problem = await App.TryRepairInstalledBrowserIntegrationAsync(
                 installation,
                 package,
                 CancellationToken.None));
 
         Assert.Null(exception);
         Assert.Equal(1, installation.CallCount);
+        Assert.Equal(MediaLockProblemId.BrowserIntegrationRegistrationFailed, problem?.Id);
     }
 
     [Fact]
@@ -144,12 +147,36 @@ public sealed class AppDiagnosticTests
     {
         var installation = new ThrowingBrowserIntegrationInstallation();
 
-        await App.TryRepairInstalledBrowserIntegrationAsync(
+        var problem = await App.TryRepairInstalledBrowserIntegrationAsync(
             installation,
             package: null,
             CancellationToken.None);
 
         Assert.Equal(0, installation.CallCount);
+        Assert.Null(problem);
+    }
+
+    [Theory]
+    [InlineData(
+        BrowserIntegrationOwnershipState.Foreign,
+        MediaLockProblemId.BrowserIntegrationRegistrationConflict)]
+    [InlineData(
+        BrowserIntegrationOwnershipState.OwnedDamaged,
+        MediaLockProblemId.BrowserIntegrationPayloadDamaged)]
+    public async Task InstalledBrowserIntegrationStartupRepairMapsOwnershipProblems(
+        BrowserIntegrationOwnershipState ownershipState,
+        MediaLockProblemId expectedProblemId)
+    {
+        var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+            Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+        var installation = new ResultBrowserIntegrationInstallation(ownershipState);
+
+        var problem = await App.TryRepairInstalledBrowserIntegrationAsync(
+            installation,
+            package,
+            CancellationToken.None);
+
+        Assert.Equal(expectedProblemId, problem?.Id);
     }
 
     private sealed class ThrowingDiagnosticLog : IDiagnosticLog
@@ -173,6 +200,18 @@ public sealed class AppDiagnosticTests
             return Task.FromException<BrowserIntegrationInstallationResult>(
                 new IOException("Browser Integration registration is unavailable."));
         }
+    }
+
+    private sealed class ResultBrowserIntegrationInstallation(
+        BrowserIntegrationOwnershipState ownershipState) : IBrowserIntegrationInstallation
+    {
+        public Task<BrowserIntegrationInstallationResult> ApplyAsync(
+            BrowserIntegrationPackageDescriptor package,
+            BrowserIntegrationInstallationIntent intent,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new BrowserIntegrationInstallationResult(
+                ownershipState,
+                BrowserIntegrationInstallationAction.Preserved));
     }
 
     private static Task WriteValidHostConfigurationAsync(string browserRoot) =>

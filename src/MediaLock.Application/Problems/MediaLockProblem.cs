@@ -47,6 +47,9 @@ public enum MediaLockProblemId
     MediaInputStartupFailed,
     MediaInputStopped,
     TargetAuthorizationRevokeFailed,
+    BrowserIntegrationRegistrationConflict,
+    BrowserIntegrationPayloadDamaged,
+    BrowserIntegrationRegistrationFailed,
     PlaybackCorrectionFailed,
 }
 
@@ -96,6 +99,9 @@ public static class MediaLockProblemCatalog
         Define(MediaLockProblemId.MediaInputStartupFailed, "ML-INPUT-001", MediaLockProblemSeverity.Warning),
         Define(MediaLockProblemId.MediaInputStopped, "ML-INPUT-002", MediaLockProblemSeverity.Warning),
         Define(MediaLockProblemId.TargetAuthorizationRevokeFailed, "ML-BR-012", MediaLockProblemSeverity.Warning),
+        Define(MediaLockProblemId.BrowserIntegrationRegistrationConflict, "ML-BR-013", MediaLockProblemSeverity.Warning),
+        Define(MediaLockProblemId.BrowserIntegrationPayloadDamaged, "ML-BR-014", MediaLockProblemSeverity.Error),
+        Define(MediaLockProblemId.BrowserIntegrationRegistrationFailed, "ML-BR-015", MediaLockProblemSeverity.Error),
         Define(MediaLockProblemId.PlaybackCorrectionFailed, "ML-PLAY-001", MediaLockProblemSeverity.Warning),
     ];
 

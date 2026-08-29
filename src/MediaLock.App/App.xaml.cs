@@ -118,7 +118,7 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            await TryRepairInstalledBrowserIntegrationAsync(
+            var browserIntegrationStartupProblem = await TryRepairInstalledBrowserIntegrationAsync(
                 new BrowserIntegrationInstallation(),
                 BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
                     AppContext.BaseDirectory),
@@ -152,6 +152,12 @@ public partial class App : System.Windows.Application
                 systemLifecycle,
                 mediaTargetAuthorizationController: adapter);
             await mediaApplication.StartAsync(CancellationToken.None);
+            if (browserIntegrationStartupProblem is not null)
+            {
+                await mediaApplication.ReportProblemAsync(
+                    browserIntegrationStartupProblem,
+                    CancellationToken.None);
+            }
             UiText.Apply(mediaApplication.State.Settings.Desktop!.Language);
             ApplyTheme(mediaApplication.State.Settings.Desktop.Theme);
             MediaLockProblem? mediaInputStartupProblem = null;
@@ -293,7 +299,7 @@ public partial class App : System.Windows.Application
             cancellationToken);
     }
 
-    internal static async Task TryRepairInstalledBrowserIntegrationAsync(
+    internal static async Task<MediaLockProblem?> TryRepairInstalledBrowserIntegrationAsync(
         IBrowserIntegrationInstallation installation,
         BrowserIntegrationPackageDescriptor? package,
         CancellationToken cancellationToken)
@@ -301,20 +307,31 @@ public partial class App : System.Windows.Application
         ArgumentNullException.ThrowIfNull(installation);
         if (package is null)
         {
-            return;
+            return null;
         }
 
         try
         {
-            await installation.ApplyAsync(
+            var result = await installation.ApplyAsync(
                 package,
                 BrowserIntegrationInstallationIntent.Ensure,
                 cancellationToken);
+            return result.OwnershipState switch
+            {
+                BrowserIntegrationOwnershipState.Foreign => MediaLockProblem.Warning(
+                    MediaLockProblemId.BrowserIntegrationRegistrationConflict),
+                BrowserIntegrationOwnershipState.OwnedDamaged => MediaLockProblem.Error(
+                    MediaLockProblemId.BrowserIntegrationPayloadDamaged),
+                _ => null,
+            };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             BoundedDiagnosticTrace.WriteFailure(
                 "app.browser_integration_startup_repair",
+                exception);
+            return MediaLockProblem.Error(
+                MediaLockProblemId.BrowserIntegrationRegistrationFailed,
                 exception);
         }
     }

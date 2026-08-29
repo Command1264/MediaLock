@@ -200,5 +200,8 @@
   <data name="Problem_MediaInputStartupFailed" xml:space="preserve"><value>無法啟動全域媒體鍵攔截。應用程式內控制仍可使用，但實體媒體鍵將交由 Windows 處理。</value></data>
   <data name="Problem_MediaInputStopped" xml:space="preserve"><value>全域媒體鍵攔截已停止。應用程式內控制仍可使用，但實體媒體鍵將交由 Windows 處理。</value></data>
   <data name="Problem_TargetAuthorizationRevokeFailed" xml:space="preserve"><value>無法撤銷瀏覽器目標存取。請重新載入擴充功能後再試一次。</value></data>
+  <data name="Problem_BrowserIntegrationRegistrationConflict" xml:space="preserve"><value>瀏覽器整合註冊屬於另一個安裝。請移除該註冊或重新安裝其擁有者，再修復 Media Lock。</value></data>
+  <data name="Problem_BrowserIntegrationPayloadDamaged" xml:space="preserve"><value>已安裝的瀏覽器整合檔案不完整或無效。請修復或重新安裝 Media Lock。</value></data>
+  <data name="Problem_BrowserIntegrationRegistrationFailed" xml:space="preserve"><value>無法修復瀏覽器整合註冊。GSMTC 控制仍可使用；請修復 Media Lock 後再試一次。</value></data>
   <data name="Problem_PlaybackCorrectionFailed" xml:space="preserve"><value>修正兩次後仍無法確認播放。請關閉「保持播放」，或播放目標後再重新啟用。</value></data>
 </root>

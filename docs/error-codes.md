@@ -72,6 +72,9 @@ logs and the privacy-safe diagnostic summary use the same latest reported code.
 | `ML-BR-010` | Page rejected playback | Start playback on the page and retry. |
 | `ML-BR-011` | Seek position is outside the page timeline | Choose a position inside the duration. |
 | `ML-BR-012` | Desktop Browser access revocation failed | Reload the Extension and retry. |
+| `ML-BR-013` | Installed Browser Integration registration conflict | Remove the other registration or reinstall its owner, then repair Media Lock. |
+| `ML-BR-014` | Installed Browser Integration payload is damaged | Repair or reinstall Media Lock. |
+| `ML-BR-015` | Installed Browser Integration registration failed | GSMTC remains available; repair Media Lock and retry. |
 
 Codes contain no media title, artist, account name, complete target identity, path or secret. Before sharing logs,
 still review the selected excerpt as described in [support guidance](../SUPPORT.md#診斷資料與隱私).
