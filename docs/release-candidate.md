@@ -2,10 +2,10 @@
 
 ## Scope and release status
 
-The current source has produced the published stable `0.3.0` release for `win-x64` as a compressed self-contained
-single-file WPF application. It promotes the published `0.3.0-rc.1` feature set without adding another product
-feature. Volume, customizable shortcuts, Windows Media Surface Mirror production integration and browser integration
-remain outside this release.
+The published stable `0.3.0` release for `win-x64` remains a compressed self-contained single-file WPF application.
+It promoted the published `0.3.0-rc.1` feature set without adding another product feature; Browser Integration was
+outside that immutable release. Phase 19 source-built candidates add Browser Integration only to Setup while the
+portable ZIP remains the one-EXE GSMTC lane. No Phase 19 build changes the published `0.3.0` artifacts.
 
 The published `v0.2.0` assets remain frozen and portable-only; public `v0.3.0-rc.1` assets also remain immutable.
 `v0.3.0` is now Stable／Latest. Re-running the command with a published
@@ -60,10 +60,12 @@ Expected files:
 - `artifacts\MediaLock-Setup-0.3.0-win-x64.exe`
 - `artifacts\MediaLock-Setup-0.3.0-win-x64.sha256`
 
-The ZIP must contain exactly one file named `MediaLock.exe`. Manifest schema 3 is the source of truth for current
+The ZIP must contain exactly one file named `MediaLock.exe`. Manifest schema 4 is the source of truth for Phase 19
 source-built artifacts: version, source commit, SDK, Inno version, RID, dirty/signing state, compression state, payload
-hash and each container's size/hash. Historical stable `0.2.0` artifacts retain their original schema 2 manifests and
-bytes. ZIP and Setup must be produced from one staged payload; neither may independently rebuild it.
+hash, each container's size/hash and the installed Browser Host／configuration／Extension provenance. It explicitly
+states `portableIncluded: false`, `installerIncluded: true` and `enablement: manual`. Historical stable `0.2.0`
+artifacts retain schema 2; published `0.3.0` artifacts retain schema 3 and their original bytes. ZIP and Setup must be
+produced from one source snapshot; neither may independently rebuild version-mismatched content.
 
 ## Verify a transferred artifact
 
@@ -107,10 +109,14 @@ Record Windows build, artifact hash, manifest source commit, actual results and 
 2. Run Setup as the current user and confirm no UAC, one
    `%LocalAppData%\Programs\MediaLock\MediaLock.exe`, one Start Menu shortcut and one Installed apps entry.
 3. Confirm the installed ProductVersion, default-disabled login startup and retained `%LocalAppData%\MediaLock\` data.
-4. Enable login startup, uninstall, and confirm only the exact installed-path Run value is removed.
-5. Repeat with a Run value pointing to a portable path; uninstall must preserve that value. Remove only the exact test
-   value after recording the assertion.
-6. Confirm program files, shortcut and uninstall entry are gone while user data remains.
+4. Confirm Setup installed the self-contained Host, fixed configuration and unpacked Extension under
+   `%LocalAppData%\Programs\MediaLock\BrowserIntegration`, generated the exact Native Messaging manifest and registered
+   that manifest under the current-user Chrome-compatible Host key.
+5. Enable login startup, uninstall, and confirm the exact installed-path Run value and exact owned Native Messaging
+   registration are removed.
+6. Repeat with a Run value pointing to a portable path and a replacement foreign Native Messaging manifest; uninstall
+   must preserve both byte-for-byte. Remove only the exact test values after recording the assertions.
+7. Confirm program files, shortcut and uninstall entry are gone while user data and browser-owned permissions remain.
 
 ## Clean supported Windows gate
 
@@ -120,9 +126,9 @@ verify both container hashes, then repeat the host smoke test items that do not 
 The repeatable PowerShell 5.1 transaction gate is
 `tests\packaging\WindowsSandbox-InstallerSmoke.ps1`. Map the five artifacts read-only to
 `C:\MediaLockArtifacts`, map a writable results directory to `C:\MediaLockResults`, then run the script inside the
-Sandbox. Its JSON result covers hashes, installed payload identity, Start Menu/Installed apps registration, default
-startup state, owned/nonowned startup cleanup, user-data retention and final process count. It does not replace the
-interactive runtime items below.
+Sandbox. Its JSON result covers hashes, installed payload identity, Browser Integration payload and registration,
+Start Menu/Installed apps registration, default startup state, owned/nonowned startup and Native Messaging cleanup,
+user-data retention and final process count. It does not replace the interactive runtime items below.
 
 For a two-version compatibility gate, place the explicitly named predecessor and candidate artifact sets under the
 mapped artifact root, then run:

@@ -89,7 +89,7 @@ $archivePath = Join-Path $ArtifactRoot $manifest.archive.fileName
 $installerPath = Join-Path $ArtifactRoot $manifest.installer.fileName
 $archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
 $installerHash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
-Assert-Condition ($manifest.schemaVersion -eq 3) 'Manifest schemaVersion must be 3.'
+Assert-Condition ($manifest.schemaVersion -eq 4) 'Manifest schemaVersion must be 4.'
 Assert-Condition ($manifest.singleFileCompressed -eq $true) `
     'Manifest must declare single-file compression.'
 Assert-Condition (-not $manifest.sourceDirty) 'Sandbox artifacts must come from a clean source.'
@@ -101,6 +101,13 @@ Assert-Condition (
 
 $installRoot = Join-Path $env:LOCALAPPDATA 'Programs\MediaLock'
 $installedExe = Join-Path $installRoot 'MediaLock.exe'
+$browserRoot = Join-Path $installRoot 'BrowserIntegration'
+$browserHost = Join-Path $browserRoot 'MediaLock.BrowserHost.exe'
+$browserHostConfiguration = Join-Path $browserRoot 'browser-host.json'
+$nativeMessagingManifest = Join-Path $browserRoot 'native-host-manifest.json'
+$extensionRoot = Join-Path $browserRoot 'Extension'
+$nativeHostKey =
+    'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.command1264.medialock.browser'
 $uninstaller = Join-Path $installRoot 'unins000.exe'
 $shortcut = Join-Path `
     $env:APPDATA `
@@ -113,6 +120,8 @@ Assert-Condition (-not (Test-Path -LiteralPath $installRoot)) `
     "Sandbox install root was not clean: $installRoot"
 Assert-Condition ($null -eq (Get-MediaLockUninstallEntry)) `
     'Sandbox already contained a Media Lock uninstall entry.'
+Assert-Condition (-not (Test-Path -LiteralPath $nativeHostKey)) `
+    'Sandbox already contained the Media Lock Native Messaging registration.'
 
 $initialStartupProperty =
     (Get-ItemProperty -Path $runKey).PSObject.Properties['MediaLock']
@@ -123,6 +132,14 @@ Invoke-Installer -Path $installerPath
 $installedEntry = Get-MediaLockUninstallEntry
 Assert-Condition (Test-Path -LiteralPath $installedExe -PathType Leaf) `
     'Installed MediaLock.exe was not found.'
+Assert-Condition (Test-Path -LiteralPath $browserHost -PathType Leaf) `
+    'Installed Browser Host was not found.'
+Assert-Condition (Test-Path -LiteralPath $browserHostConfiguration -PathType Leaf) `
+    'Installed Browser Host configuration was not found.'
+Assert-Condition (Test-Path -LiteralPath $nativeMessagingManifest -PathType Leaf) `
+    'Installed Native Messaging manifest was not found.'
+Assert-Condition (Test-Path -LiteralPath $extensionRoot -PathType Container) `
+    'Installed Extension directory was not found.'
 Assert-Condition (Test-Path -LiteralPath $shortcut -PathType Leaf) `
     'Current-user Start Menu shortcut was not found.'
 Assert-Condition ($null -ne $installedEntry) 'Installed apps entry was not found.'
@@ -132,6 +149,36 @@ Assert-Condition (
     (Get-FileHash -LiteralPath $installedExe -Algorithm SHA256).Hash.ToLowerInvariant() -eq
         $manifest.executable.sha256) `
     'Installed executable does not match the staged payload.'
+Assert-Condition (
+    (Get-FileHash -LiteralPath $browserHost -Algorithm SHA256).Hash.ToLowerInvariant() -eq
+        $manifest.browserIntegration.nativeHost.sha256) `
+    'Installed Browser Host does not match the staged payload.'
+Assert-Condition (
+    (Get-FileHash -LiteralPath $browserHostConfiguration -Algorithm SHA256).Hash.ToLowerInvariant() -eq
+        $manifest.browserIntegration.configuration.sha256) `
+    'Installed Browser Host configuration does not match the staged payload.'
+$installedNativeManifest =
+    Get-Content -LiteralPath $nativeMessagingManifest -Raw | ConvertFrom-Json
+Assert-Condition ($installedNativeManifest.name -eq 'com.command1264.medialock.browser') `
+    'Installed Native Messaging manifest used an unexpected Host name.'
+Assert-Condition ([string]::Equals(
+    [string]$installedNativeManifest.path,
+    $browserHost,
+    [StringComparison]::Ordinal)) `
+    'Installed Native Messaging manifest did not point to the installed Browser Host.'
+Assert-Condition ($installedNativeManifest.type -eq 'stdio') `
+    'Installed Native Messaging manifest did not use stdio.'
+Assert-Condition ($installedNativeManifest.allowed_origins.Count -eq 1 -and
+    $installedNativeManifest.allowed_origins[0] -eq
+        'chrome-extension://kggfkkiifnclhhmibdglkbdfbacakemn/') `
+    'Installed Native Messaging manifest did not pin the production Extension.'
+Assert-Condition (Test-Path -LiteralPath $nativeHostKey) `
+    'Native Messaging registration was not created.'
+Assert-Condition ([string]::Equals(
+    [string](Get-Item -LiteralPath $nativeHostKey).GetValue(''),
+    $nativeMessagingManifest,
+    [StringComparison]::Ordinal)) `
+    'Native Messaging registration did not name the owned manifest.'
 Assert-Condition ($null -eq (Get-ItemProperty -Path $runKey).PSObject.Properties['MediaLock']) `
     'Installer enabled login startup without user consent.'
 
@@ -142,6 +189,10 @@ Set-ItemProperty -Path $runKey -Name 'MediaLock' -Value $installedStartupValue
 Invoke-Uninstaller -Path $uninstaller
 Assert-Condition (-not (Test-Path -LiteralPath $installedExe)) `
     'Installed executable remained after uninstall.'
+Assert-Condition (-not (Test-Path -LiteralPath $browserRoot)) `
+    'Browser Integration payload remained after uninstall.'
+Assert-Condition (-not (Test-Path -LiteralPath $nativeHostKey)) `
+    'Owned Native Messaging registration remained after uninstall.'
 Assert-Condition (-not (Test-Path -LiteralPath $shortcut)) `
     'Start Menu shortcut remained after uninstall.'
 Assert-Condition ($null -eq (Get-MediaLockUninstallEntry)) `
@@ -154,6 +205,14 @@ Assert-Condition (Test-Path -LiteralPath $retainedMarker -PathType Leaf) `
 Invoke-Installer -Path $installerPath
 $portableStartupValue = '"C:\Portable\MediaLock.exe" --startup'
 Set-ItemProperty -Path $runKey -Name 'MediaLock' -Value $portableStartupValue
+$foreignRoot = 'C:\MediaLockForeign'
+$foreignManifest = Join-Path $foreignRoot 'native-host-manifest.json'
+New-Item -ItemType Directory -Path $foreignRoot -Force | Out-Null
+Set-Content -LiteralPath $foreignManifest -Value '{"owner":"foreign"}' -Encoding ascii -NoNewline
+(Get-Item -LiteralPath $nativeHostKey).SetValue(
+    '',
+    $foreignManifest,
+    [Microsoft.Win32.RegistryValueKind]::String)
 Invoke-Uninstaller -Path $uninstaller
 $remainingStartupProperty =
     (Get-ItemProperty -Path $runKey).PSObject.Properties['MediaLock']
@@ -171,6 +230,15 @@ Assert-Condition ($remainingProcesses.Count -eq 0) `
     'Media Lock process remained after installer transaction smoke.'
 Assert-Condition (-not (Test-Path -LiteralPath $installedExe)) `
     'Installed executable remained after portable-ownership uninstall.'
+Assert-Condition (Test-Path -LiteralPath $nativeHostKey) `
+    'Uninstall removed a replacement foreign Native Messaging registration.'
+Assert-Condition ([string]::Equals(
+    [string](Get-Item -LiteralPath $nativeHostKey).GetValue(''),
+    $foreignManifest,
+    [StringComparison]::Ordinal)) `
+    'Uninstall changed a replacement foreign Native Messaging registration.'
+Remove-Item -LiteralPath $nativeHostKey
+Remove-Item -LiteralPath $foreignRoot -Recurse
 
 $result = [ordered]@{
     passed = $true
@@ -182,6 +250,9 @@ $result = [ordered]@{
     installedPayloadMatched = $true
     startMenuShortcutCreated = $true
     installedAppsEntryCreated = $true
+    browserIntegrationPayloadMatched = $true
+    ownedNativeMessagingRegistrationRemoved = $true
+    foreignNativeMessagingRegistrationPreserved = $true
     startupDisabledByDefault = $true
     ownedStartupRemoved = $true
     portableStartupPreserved = $true
