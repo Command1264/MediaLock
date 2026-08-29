@@ -40,20 +40,19 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
         var expectedManifest = CreateManifest(package.HostExecutablePath);
         var registryPath = $@"{registryRoot}\{NativeMessagingHostName}";
-        using var existingKey = registryHive.OpenSubKey(registryPath, writable: false);
-        var registeredManifest = existingKey?.GetValue(string.Empty) as string;
+        var registration = ReadRegistration(registryPath);
 
         return intent switch
         {
             BrowserIntegrationInstallationIntent.Ensure => Task.FromResult(Ensure(
                 package,
                 registryPath,
-                registeredManifest,
+                registration,
                 expectedManifest)),
             BrowserIntegrationInstallationIntent.RemoveOwned => Task.FromResult(RemoveOwned(
                 package,
                 registryPath,
-                registeredManifest,
+                registration,
                 expectedManifest)),
             _ => throw new ArgumentOutOfRangeException(nameof(intent), intent, null),
         };
@@ -62,11 +61,18 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
     private BrowserIntegrationInstallationResult Ensure(
         BrowserIntegrationPackageDescriptor package,
         string registryPath,
-        string? registeredManifest,
+        RegistrationSnapshot registration,
         string expectedManifest)
     {
+        if (registration.Exists && !registration.HasExactValueShape)
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.Foreign,
+                BrowserIntegrationInstallationAction.Preserved);
+        }
+
         if (string.Equals(
-                registeredManifest,
+                registration.ManifestPath,
                 package.NativeMessagingManifestPath,
                 StringComparison.Ordinal) &&
             File.Exists(package.HostExecutablePath) &&
@@ -81,7 +87,25 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 BrowserIntegrationInstallationAction.NoChange);
         }
 
-        if (registeredManifest is not null)
+        if (string.Equals(
+                registration.ManifestPath,
+                package.NativeMessagingManifestPath,
+                StringComparison.Ordinal))
+        {
+            if (!File.Exists(package.HostExecutablePath))
+            {
+                return new BrowserIntegrationInstallationResult(
+                    BrowserIntegrationOwnershipState.OwnedDamaged,
+                    BrowserIntegrationInstallationAction.Preserved);
+            }
+
+            WriteManifestAtomically(package.NativeMessagingManifestPath, expectedManifest);
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.OwnedCurrent,
+                BrowserIntegrationInstallationAction.Repaired);
+        }
+
+        if (registration.Exists)
         {
             return new BrowserIntegrationInstallationResult(
                 BrowserIntegrationOwnershipState.Foreign,
@@ -90,9 +114,9 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
         if (!File.Exists(package.HostExecutablePath))
         {
-            throw new FileNotFoundException(
-                "The installed Browser Host executable is missing.",
-                package.HostExecutablePath);
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.OwnedDamaged,
+                BrowserIntegrationInstallationAction.Preserved);
         }
 
         WriteManifestAtomically(package.NativeMessagingManifestPath, expectedManifest);
@@ -112,18 +136,25 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
     private BrowserIntegrationInstallationResult RemoveOwned(
         BrowserIntegrationPackageDescriptor package,
         string registryPath,
-        string? registeredManifest,
+        RegistrationSnapshot registration,
         string expectedManifest)
     {
-        if (registeredManifest is null)
+        if (!registration.Exists)
         {
             return new BrowserIntegrationInstallationResult(
                 BrowserIntegrationOwnershipState.Absent,
                 BrowserIntegrationInstallationAction.NoChange);
         }
 
+        if (!registration.HasExactValueShape)
+        {
+            return new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.Foreign,
+                BrowserIntegrationInstallationAction.Preserved);
+        }
+
         if (!string.Equals(
-                registeredManifest,
+                registration.ManifestPath,
                 package.NativeMessagingManifestPath,
                 StringComparison.Ordinal))
         {
@@ -148,6 +179,25 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         return new BrowserIntegrationInstallationResult(
             BrowserIntegrationOwnershipState.Absent,
             BrowserIntegrationInstallationAction.Removed);
+    }
+
+    private RegistrationSnapshot ReadRegistration(string registryPath)
+    {
+        using var key = registryHive.OpenSubKey(registryPath, writable: false);
+        if (key is null)
+        {
+            return new RegistrationSnapshot(false, null, false);
+        }
+
+        var valueNames = key.GetValueNames();
+        var hasExactValueShape =
+            valueNames.Length == 1 &&
+            valueNames[0].Length == 0 &&
+            key.GetSubKeyNames().Length == 0;
+        return new RegistrationSnapshot(
+            true,
+            key.GetValue(string.Empty) as string,
+            hasExactValueShape);
     }
 
     private static string CreateManifest(string hostExecutablePath)
@@ -187,4 +237,9 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         [property: JsonPropertyName("path")] string Path,
         [property: JsonPropertyName("type")] string Type,
         [property: JsonPropertyName("allowed_origins")] IReadOnlyList<string> AllowedOrigins);
+
+    private sealed record RegistrationSnapshot(
+        bool Exists,
+        string? ManifestPath,
+        bool HasExactValueShape);
 }
