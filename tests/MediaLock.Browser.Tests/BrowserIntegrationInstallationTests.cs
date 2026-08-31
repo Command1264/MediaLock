@@ -56,6 +56,104 @@ public sealed class BrowserIntegrationInstallationTests
     }
 
     [Fact]
+    public async Task EnsurePreservesAValidUnrecognizedPackageRegistration()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var copiedRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+        var installedRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+
+        try
+        {
+            await WriteValidPackagePayloadAsync(copiedRoot);
+            await WriteValidPackagePayloadAsync(installedRoot);
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var copiedPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(copiedRoot);
+            var installedPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installedRoot);
+            await installation.ApplyAsync(
+                copiedPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            var result = await installation.ApplyAsync(
+                installedPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.Foreign, result.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.Preserved, result.Action);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(copiedRoot))
+            {
+                Directory.Delete(copiedRoot, recursive: true);
+            }
+
+            if (Directory.Exists(installedRoot))
+            {
+                Directory.Delete(installedRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RemoveOwnedRestoresRegistrationWhenManifestRemovalFails()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var installationRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+
+        try
+        {
+            await WriteValidPackagePayloadAsync(installationRoot);
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot);
+            await installation.ApplyAsync(
+                package,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            await using (var manifestLock = new FileStream(
+                package.NativeMessagingManifestPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read))
+            {
+                await Assert.ThrowsAsync<IOException>(async () =>
+                    await installation.ApplyAsync(
+                        package,
+                        BrowserIntegrationInstallationIntent.RemoveOwned,
+                        CancellationToken.None));
+            }
+
+            var current = await installation.ApplyAsync(
+                package,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+            Assert.Equal(BrowserIntegrationOwnershipState.OwnedCurrent, current.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.NoChange, current.Action);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(installationRoot))
+            {
+                Directory.Delete(installationRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task RemoveOwnedDeletesOnlyTheCurrentPackageRegistration()
     {
         var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
@@ -391,7 +489,11 @@ public sealed class BrowserIntegrationInstallationTests
             await WriteValidPackagePayloadAsync(newInstallationRoot);
             IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
                 Registry.CurrentUser,
-                registrySubKey);
+                registrySubKey,
+                candidate => string.Equals(
+                    candidate.InstallationRoot,
+                    Path.GetFullPath(oldInstallationRoot),
+                    StringComparison.Ordinal));
             var oldPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(oldInstallationRoot);
             var newPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(newInstallationRoot);
             await installation.ApplyAsync(

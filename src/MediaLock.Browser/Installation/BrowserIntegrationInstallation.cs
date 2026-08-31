@@ -17,6 +17,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
     private readonly RegistryKey registryHive;
     private readonly string registryRoot;
+    private readonly Func<BrowserIntegrationPackageDescriptor, bool> recognizesPredecessor;
 
     public BrowserIntegrationInstallation()
         : this(Registry.CurrentUser, DefaultRegistryRoot)
@@ -24,10 +25,20 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
     }
 
     internal BrowserIntegrationInstallation(RegistryKey registryHive, string registryRoot)
+        : this(registryHive, registryRoot, static _ => false)
+    {
+    }
+
+    internal BrowserIntegrationInstallation(
+        RegistryKey registryHive,
+        string registryRoot,
+        Func<BrowserIntegrationPackageDescriptor, bool> recognizesPredecessor)
     {
         this.registryHive = registryHive ?? throw new ArgumentNullException(nameof(registryHive));
         ArgumentException.ThrowIfNullOrWhiteSpace(registryRoot);
         this.registryRoot = registryRoot;
+        this.recognizesPredecessor = recognizesPredecessor ??
+            throw new ArgumentNullException(nameof(recognizesPredecessor));
     }
 
     public Task<BrowserIntegrationInstallationResult> ApplyAsync(
@@ -107,7 +118,8 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
         if (registration.Exists)
         {
-            if (TryResolveOwnedPackage(registration.ManifestPath, out _) &&
+            if (TryResolveOwnedPackage(registration.ManifestPath, out var predecessor) &&
+                recognizesPredecessor(predecessor!) &&
                 IsPackagePayloadValid(package))
             {
                 return ReplaceStaleRegistration(
@@ -196,10 +208,34 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         }
 
         registryHive.DeleteSubKeyTree(registryPath, throwOnMissingSubKey: false);
-        File.Delete(package.NativeMessagingManifestPath);
+        try
+        {
+            File.Delete(package.NativeMessagingManifestPath);
+        }
+        catch
+        {
+            RestoreRegistrationIfStillAbsent(registryPath, package.NativeMessagingManifestPath);
+            throw;
+        }
         return new BrowserIntegrationInstallationResult(
             BrowserIntegrationOwnershipState.Absent,
             BrowserIntegrationInstallationAction.Removed);
+    }
+
+    private void RestoreRegistrationIfStillAbsent(
+        string registryPath,
+        string manifestPath)
+    {
+        using var existingKey = registryHive.OpenSubKey(registryPath, writable: false);
+        if (existingKey is not null)
+        {
+            return;
+        }
+
+        using var restoredKey = registryHive.CreateSubKey(registryPath, writable: true)
+            ?? throw new InvalidOperationException(
+                $"Could not restore the current-user Native Messaging key '{registryPath}'.");
+        restoredKey.SetValue(string.Empty, manifestPath, RegistryValueKind.String);
     }
 
     private BrowserIntegrationInstallationResult ReplaceStaleRegistration(
