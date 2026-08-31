@@ -59,7 +59,8 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 package,
                 registryPath,
                 registration,
-                expectedManifest)),
+                expectedManifest,
+                cancellationToken)),
             BrowserIntegrationInstallationIntent.RemoveOwned => Task.FromResult(RemoveOwned(
                 package,
                 registryPath,
@@ -73,7 +74,8 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         BrowserIntegrationPackageDescriptor package,
         string registryPath,
         RegistrationSnapshot registration,
-        string expectedManifest)
+        string expectedManifest,
+        CancellationToken cancellationToken)
     {
         if (registration.Exists && !registration.HasExactValueShape)
         {
@@ -86,7 +88,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 registration.ManifestPath,
                 package.NativeMessagingManifestPath,
                 StringComparison.Ordinal) &&
-            IsPackagePayloadValid(package) &&
+            IsPackagePayloadValid(package, cancellationToken) &&
             File.Exists(package.NativeMessagingManifestPath) &&
             string.Equals(
                 File.ReadAllText(package.NativeMessagingManifestPath),
@@ -103,7 +105,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 package.NativeMessagingManifestPath,
                 StringComparison.Ordinal))
         {
-            if (!IsPackagePayloadValid(package))
+            if (!IsPackagePayloadValid(package, cancellationToken))
             {
                 return new BrowserIntegrationInstallationResult(
                     BrowserIntegrationOwnershipState.OwnedDamaged,
@@ -118,9 +120,12 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
         if (registration.Exists)
         {
-            if (TryResolveOwnedPackage(registration.ManifestPath, out var predecessor) &&
-                recognizesPredecessor(predecessor!) &&
-                IsPackagePayloadValid(package))
+            if (TryResolveOwnedPackage(
+                    registration.ManifestPath,
+                    recognizesPredecessor,
+                    cancellationToken,
+                    out _) &&
+                IsPackagePayloadValid(package, cancellationToken))
             {
                 return ReplaceStaleRegistration(
                     package,
@@ -134,7 +139,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 BrowserIntegrationInstallationAction.Preserved);
         }
 
-        if (!IsPackagePayloadValid(package))
+        if (!IsPackagePayloadValid(package, cancellationToken))
         {
             return new BrowserIntegrationInstallationResult(
                 BrowserIntegrationOwnershipState.OwnedDamaged,
@@ -308,6 +313,8 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
     private static bool TryResolveOwnedPackage(
         string? manifestPath,
+        Func<BrowserIntegrationPackageDescriptor, bool> recognizesPredecessor,
+        CancellationToken cancellationToken,
         out BrowserIntegrationPackageDescriptor? package)
     {
         package = null;
@@ -343,7 +350,8 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                     candidate.NativeMessagingManifestPath,
                     canonicalManifestPath,
                     StringComparison.Ordinal) ||
-                !IsPackagePayloadValid(candidate) ||
+                !recognizesPredecessor(candidate) ||
+                !IsPackagePayloadValid(candidate, cancellationToken) ||
                 !File.Exists(candidate.NativeMessagingManifestPath) ||
                 !string.Equals(
                     File.ReadAllText(candidate.NativeMessagingManifestPath),
@@ -389,7 +397,9 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         return JsonSerializer.Serialize(manifest, ManifestSerializerOptions) + Environment.NewLine;
     }
 
-    private static bool IsPackagePayloadValid(BrowserIntegrationPackageDescriptor package)
+    private static bool IsPackagePayloadValid(
+        BrowserIntegrationPackageDescriptor package,
+        CancellationToken cancellationToken)
     {
         if (!File.Exists(package.HostExecutablePath))
         {
@@ -400,7 +410,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         {
             BrowserHostPackageConfiguration.Load(package.HostConfigurationPath);
             var receipt = BrowserIntegrationPackageReceipt.Load(package.PackageReceiptPath);
-            return receipt.MatchesPayload(package);
+            return receipt.MatchesPayload(package, cancellationToken);
         }
         catch (InvalidDataException)
         {

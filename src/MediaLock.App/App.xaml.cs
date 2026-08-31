@@ -27,6 +27,10 @@ namespace MediaLock.App;
 
 public partial class App : System.Windows.Application
 {
+    internal const int BrowserIntegrationConflictExitCode = 13;
+    internal const int BrowserIntegrationDamagedExitCode = 14;
+    internal const int BrowserIntegrationFailedExitCode = 15;
+
     private MediaLock.Application.MediaLockApplication? mediaApplication;
     private MainWindowViewModel? mainWindowViewModel;
     private TrayViewModel? trayViewModel;
@@ -57,7 +61,7 @@ public partial class App : System.Windows.Application
                 var package = BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
                     AppContext.BaseDirectory);
                 var exitCode = package is null
-                    ? 2
+                    ? BrowserIntegrationFailedExitCode
                     : await RunBrowserIntegrationInstallCommandAsync(
                         e.Args,
                         new BrowserIntegrationInstallation(),
@@ -70,7 +74,7 @@ public partial class App : System.Windows.Application
                 BoundedDiagnosticTrace.WriteFailure(
                     "app.browser_integration_install",
                     exception);
-                Shutdown(1);
+                Shutdown(BrowserIntegrationFailedExitCode);
             }
 
             return;
@@ -118,11 +122,14 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            var browserIntegrationStartupProblem = await TryRepairInstalledBrowserIntegrationAsync(
-                new BrowserIntegrationInstallation(),
-                BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
-                    AppContext.BaseDirectory),
-                CancellationToken.None);
+            using var browserIntegrationRepairCancellation =
+                new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            var browserIntegrationStartupRepair = Task.Run(
+                () => TryRepairInstalledBrowserIntegrationAsync(
+                    new BrowserIntegrationInstallation(),
+                    BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                        AppContext.BaseDirectory),
+                    browserIntegrationRepairCancellation.Token));
 
             systemLifecycle = new SystemLifecycle();
             var gsmtcAdapter = new GsmtcMediaAdapter(systemLifecycle);
@@ -152,6 +159,8 @@ public partial class App : System.Windows.Application
                 systemLifecycle,
                 mediaTargetAuthorizationController: adapter);
             await mediaApplication.StartAsync(CancellationToken.None);
+            var browserIntegrationStartupProblem =
+                await browserIntegrationStartupRepair;
             if (browserIntegrationStartupProblem is not null)
             {
                 await mediaApplication.ReportProblemAsync(
@@ -289,7 +298,11 @@ public partial class App : System.Windows.Application
                 BrowserIntegrationInstallationAction.Repaired) => 0,
             (BrowserIntegrationOwnershipState.OwnedStale,
                 BrowserIntegrationInstallationAction.Repaired) => 0,
-            _ => 2,
+            (BrowserIntegrationOwnershipState.Foreign, _) =>
+                BrowserIntegrationConflictExitCode,
+            (BrowserIntegrationOwnershipState.OwnedDamaged, _) =>
+                BrowserIntegrationDamagedExitCode,
+            _ => BrowserIntegrationFailedExitCode,
         };
     }
 
@@ -332,7 +345,7 @@ public partial class App : System.Windows.Application
                 _ => null,
             };
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
             BoundedDiagnosticTrace.WriteFailure(
                 "app.browser_integration_startup_repair",

@@ -87,9 +87,12 @@ internal sealed record BrowserIntegrationPackageReceipt(
         return receipt;
     }
 
-    public bool MatchesPayload(BrowserIntegrationPackageDescriptor package)
+    public bool MatchesPayload(
+        BrowserIntegrationPackageDescriptor package,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(package.HostExecutablePath) ||
             !File.Exists(package.HostConfigurationPath) ||
             !Directory.Exists(package.ExtensionRoot))
@@ -108,23 +111,45 @@ internal sealed record BrowserIntegrationPackageReceipt(
 
         var fingerprintLines = extensionFiles.Select(path =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var relativePath = Path.GetRelativePath(package.ExtensionRoot, path).Replace('\\', '/');
-            return $"{relativePath}:{HashFile(path)}";
+            return $"{relativePath}:{HashFile(path, cancellationToken)}";
         });
         var extensionFingerprint = string.Join('\n', fingerprintLines);
         var extensionHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(extensionFingerprint))).ToLowerInvariant();
 
-        return string.Equals(HashFile(package.HostExecutablePath), HostSha256, StringComparison.Ordinal) &&
+        return string.Equals(
+                HashFile(package.HostExecutablePath, cancellationToken),
+                HostSha256,
+                StringComparison.Ordinal) &&
             string.Equals(
-                HashFile(package.HostConfigurationPath),
+                HashFile(package.HostConfigurationPath, cancellationToken),
                 ConfigurationSha256,
                 StringComparison.Ordinal) &&
             string.Equals(extensionHash, ExtensionSha256, StringComparison.Ordinal);
     }
 
-    private static string HashFile(string path) =>
-        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+    private static string HashFile(string path, CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 64 * 1024,
+            FileOptions.SequentialScan);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[64 * 1024];
+        int bytesRead;
+        while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, bytesRead);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
 
     private static bool IsLowerHex(string value, int expectedLength) =>
         value.Length == expectedLength &&

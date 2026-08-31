@@ -66,8 +66,6 @@ Source: "{#BrowserPayloadPath}\*"; DestDir: "{app}\BrowserIntegration"; \
 Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\MediaLock.exe"; Parameters: "--install-browser-integration"; \
-    Flags: runhidden waituntilterminated
 Filename: "{app}\MediaLock.exe"; Description: "{cm:LaunchProgram,Media Lock}"; \
     Flags: nowait postinstall skipifsilent
 
@@ -76,6 +74,47 @@ Filename: "{app}\MediaLock.exe"; Parameters: "--uninstall-cleanup"; \
     Flags: runhidden skipifdoesntexist; RunOnceId: "MediaLockStartupCleanup"
 
 [Code]
+procedure InstallBrowserIntegration;
+var
+  ExitCode: Integer;
+begin
+  if not Exec(
+    ExpandConstant('{app}\MediaLock.exe'),
+    '--install-browser-integration',
+    ExpandConstant('{app}'),
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ExitCode) then
+  begin
+    RaiseException(
+      'Media Lock could not start Browser Integration registration. ' +
+      'Retry the installer. (ML-BR-015)');
+  end;
+
+  case ExitCode of
+    0:
+      Log('Browser Integration registration completed.');
+    13:
+      RaiseException(
+        'An existing Native Messaging registration is owned by another copy. ' +
+        'Remove that registration or copy, then retry. (ML-BR-013)');
+    14:
+      RaiseException(
+        'The installed Browser Integration payload is incomplete or damaged. ' +
+        'Download a new installer and retry. (ML-BR-014)');
+  else
+    RaiseException(
+      'Media Lock could not register Browser Integration. ' +
+      'Retry the installer. (ML-BR-015)');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    InstallBrowserIntegration;
+end;
+
 function TryParseReleaseVersion(
   const VersionText: String;
   var BasePackedVersion: Int64;
