@@ -90,10 +90,15 @@ public partial class App : System.Windows.Application
                     AppContext.BaseDirectory);
                 if (package is not null)
                 {
-                    await RunBrowserIntegrationUninstallCleanupAsync(
+                    var browserCleanupExitCode = await RunBrowserIntegrationUninstallCleanupAsync(
                         new BrowserIntegrationInstallation(),
                         package,
                         CancellationToken.None);
+                    if (browserCleanupExitCode != 0)
+                    {
+                        Shutdown(browserCleanupExitCode);
+                        return;
+                    }
                 }
                 Shutdown();
             }
@@ -306,17 +311,28 @@ public partial class App : System.Windows.Application
         };
     }
 
-    internal static async Task RunBrowserIntegrationUninstallCleanupAsync(
+    internal static async Task<int> RunBrowserIntegrationUninstallCleanupAsync(
         IBrowserIntegrationInstallation installation,
         BrowserIntegrationPackageDescriptor package,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(installation);
         ArgumentNullException.ThrowIfNull(package);
-        await installation.ApplyAsync(
+        var result = await installation.ApplyAsync(
             package,
             BrowserIntegrationInstallationIntent.RemoveOwned,
             cancellationToken);
+        return (result.OwnershipState, result.Action) switch
+        {
+            (BrowserIntegrationOwnershipState.Absent,
+                BrowserIntegrationInstallationAction.NoChange or
+                BrowserIntegrationInstallationAction.Removed) => 0,
+            (BrowserIntegrationOwnershipState.Foreign, _) =>
+                BrowserIntegrationConflictExitCode,
+            (BrowserIntegrationOwnershipState.OwnedDamaged, _) =>
+                BrowserIntegrationDamagedExitCode,
+            _ => BrowserIntegrationFailedExitCode,
+        };
     }
 
     internal static async Task<MediaLockProblem?> TryRepairInstalledBrowserIntegrationAsync(

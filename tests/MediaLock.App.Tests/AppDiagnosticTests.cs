@@ -131,7 +131,7 @@ public sealed class AppDiagnosticTests
                 BrowserIntegrationInstallationIntent.Ensure,
                 CancellationToken.None);
 
-            await App.RunBrowserIntegrationUninstallCleanupAsync(
+            var exitCode = await App.RunBrowserIntegrationUninstallCleanupAsync(
                 installation,
                 package,
                 CancellationToken.None);
@@ -142,6 +142,7 @@ public sealed class AppDiagnosticTests
 
             Assert.Equal(BrowserIntegrationOwnershipState.Absent, removed.OwnershipState);
             Assert.Equal(BrowserIntegrationInstallationAction.NoChange, removed.Action);
+            Assert.Equal(0, exitCode);
         }
         finally
         {
@@ -151,6 +152,24 @@ public sealed class AppDiagnosticTests
                 Directory.Delete(installationRoot, recursive: true);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(BrowserIntegrationOwnershipState.Foreign, App.BrowserIntegrationConflictExitCode)]
+    [InlineData(BrowserIntegrationOwnershipState.OwnedDamaged, App.BrowserIntegrationDamagedExitCode)]
+    public async Task BrowserIntegrationUninstallCleanupReturnsStablePreservationCode(
+        BrowserIntegrationOwnershipState state,
+        int expectedExitCode)
+    {
+        var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+            Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+
+        var exitCode = await App.RunBrowserIntegrationUninstallCleanupAsync(
+            new ResultBrowserIntegrationInstallation(state),
+            package,
+            CancellationToken.None);
+
+        Assert.Equal(expectedExitCode, exitCode);
     }
 
     [Fact]
