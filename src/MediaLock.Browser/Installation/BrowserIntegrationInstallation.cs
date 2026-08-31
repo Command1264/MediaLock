@@ -268,7 +268,6 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 string.Empty,
                 package.NativeMessagingManifestPath,
                 RegistryValueKind.String);
-            File.Delete(staleManifestPath);
         }
         catch
         {
@@ -276,9 +275,26 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
             throw;
         }
 
+        TryDeleteReplacedManifest(staleManifestPath);
+
         return new BrowserIntegrationInstallationResult(
             BrowserIntegrationOwnershipState.OwnedStale,
             BrowserIntegrationInstallationAction.Repaired);
+    }
+
+    private static void TryDeleteReplacedManifest(string staleManifestPath)
+    {
+        try
+        {
+            File.Delete(staleManifestPath);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning(
+                "Replaced Browser Integration manifest cleanup failed: {0}.",
+                exception.GetType().Name);
+        }
     }
 
     private RegistrationSnapshot ReadRegistration(string registryPath)
