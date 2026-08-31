@@ -36,7 +36,12 @@ dotnet restore MediaLock.sln
 dotnet format MediaLock.sln --verify-no-changes --no-restore
 dotnet test MediaLock.sln --configuration Release --no-restore
 dotnet build MediaLock.sln --configuration Release --no-restore
+node --test .\src\MediaLock.Browser\Extension\tests\*.test.mjs
+pwsh -NoProfile -File .\tests\MediaLock.Browser.Tests\NativeMessagingRegistration.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File .\tests\MediaLock.Browser.Tests\NativeMessagingRegistration.Tests.ps1
 & .\tests\packaging\Publish-ReleaseCandidate.Tests.ps1
+& .\tests\packaging\InstalledBrowserIntegrationPackage.Tests.ps1
 & .\tests\packaging\InstallerArtifactSelection.Tests.ps1
 & .\tests\packaging\Measure-PublishFootprint.Tests.ps1
 ```

@@ -56,6 +56,21 @@ VersionInfoProductName=Media Lock
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "traditionalchinese"; MessagesFile: "compiler:Default.isl"
+
+[LangOptions]
+traditionalchinese.LanguageName=繁體中文
+traditionalchinese.LanguageID=$0404
+
+[CustomMessages]
+english.BrowserIntegrationStartFailed=Media Lock could not start Browser Integration registration. Retry the installer. (ML-BR-015)
+traditionalchinese.BrowserIntegrationStartFailed=Media Lock 無法啟動瀏覽器整合註冊。請重試安裝程式。（ML-BR-015）
+english.BrowserIntegrationConflict=An existing Native Messaging registration is owned by another copy. Remove that registration or copy, then retry. (ML-BR-013)
+traditionalchinese.BrowserIntegrationConflict=現有的 Native Messaging 註冊屬於另一個副本。請先移除該註冊或副本，再重試。（ML-BR-013）
+english.BrowserIntegrationDamaged=The installed Browser Integration payload is incomplete or damaged. Download a new installer and retry. (ML-BR-014)
+traditionalchinese.BrowserIntegrationDamaged=已安裝的瀏覽器整合內容不完整或已損毀。請下載新的安裝程式後重試。（ML-BR-014）
+english.BrowserIntegrationFailed=Media Lock could not register Browser Integration. Retry the installer. (ML-BR-015)
+traditionalchinese.BrowserIntegrationFailed=Media Lock 無法註冊瀏覽器整合。請重試安裝程式。（ML-BR-015）
 
 [Files]
 Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; Flags: ignoreversion
@@ -86,26 +101,18 @@ begin
     ewWaitUntilTerminated,
     ExitCode) then
   begin
-    RaiseException(
-      'Media Lock could not start Browser Integration registration. ' +
-      'Retry the installer. (ML-BR-015)');
+    RaiseException(ExpandConstant('{cm:BrowserIntegrationStartFailed}'));
   end;
 
   case ExitCode of
     0:
       Log('Browser Integration registration completed.');
     13:
-      RaiseException(
-        'An existing Native Messaging registration is owned by another copy. ' +
-        'Remove that registration or copy, then retry. (ML-BR-013)');
+      RaiseException(ExpandConstant('{cm:BrowserIntegrationConflict}'));
     14:
-      RaiseException(
-        'The installed Browser Integration payload is incomplete or damaged. ' +
-        'Download a new installer and retry. (ML-BR-014)');
+      RaiseException(ExpandConstant('{cm:BrowserIntegrationDamaged}'));
   else
-    RaiseException(
-      'Media Lock could not register Browser Integration. ' +
-      'Retry the installer. (ML-BR-015)');
+    RaiseException(ExpandConstant('{cm:BrowserIntegrationFailed}'));
   end;
 end;
 

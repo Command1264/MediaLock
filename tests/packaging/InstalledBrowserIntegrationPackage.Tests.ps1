@@ -58,6 +58,15 @@ try {
         'The installed Extension payload must contain files.'
     Assert-Condition ($manifest.browserIntegration.extension.sha256 -match '^[0-9a-f]{64}$') `
         'The artifact must record one deterministic Extension tree hash.'
+    Assert-Condition ($manifest.browserIntegration.extension.files.Count -eq
+        $manifest.browserIntegration.extension.fileCount) `
+        'The artifact must name every installed Extension file.'
+    foreach ($extensionFile in $manifest.browserIntegration.extension.files) {
+        Assert-Condition ($extensionFile.fileName -like 'BrowserIntegration/Extension/*') `
+            'An Extension provenance entry escaped the installed Extension root.'
+        Assert-Condition ($extensionFile.sha256 -match '^[0-9a-f]{64}$') `
+            'Every installed Extension file must carry its own SHA-256.'
+    }
     Assert-Condition ($manifest.browserIntegration.ownershipReceipt.fileName -eq `
         'BrowserIntegration/browser-package.json') `
         'The artifact must record the installed package ownership receipt.'

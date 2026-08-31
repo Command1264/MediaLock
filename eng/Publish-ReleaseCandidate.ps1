@@ -265,14 +265,21 @@ try {
         Copy-Item -LiteralPath $extensionFile.FullName -Destination $destinationPath
     }
 
-    $extensionFingerprintLines = foreach ($extensionFile in @(
+    $extensionFileEntries = @(
+        foreach ($extensionFile in @(
         Get-ChildItem -LiteralPath $extensionPayloadRoot -File -Recurse |
             Sort-Object FullName)) {
-        $relativePath = $extensionFile.FullName.Substring(
-            $extensionPayloadRoot.TrimEnd('\').Length + 1).Replace('\', '/')
-        $hash = (Get-FileHash -LiteralPath $extensionFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$relativePath`:$hash"
-    }
+            $relativePath = $extensionFile.FullName.Substring(
+                $extensionPayloadRoot.TrimEnd('\').Length + 1).Replace('\', '/')
+            $hash = (Get-FileHash -LiteralPath $extensionFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            [ordered]@{
+                fileName = "BrowserIntegration/Extension/$relativePath"
+                sha256 = $hash
+            }
+        })
+    $extensionFingerprintLines = @($extensionFileEntries | ForEach-Object {
+        "$($_.fileName.Substring('BrowserIntegration/Extension/'.Length))`:$($_.sha256)"
+    })
     $extensionFingerprintBytes =
         [Text.Encoding]::UTF8.GetBytes(($extensionFingerprintLines -join "`n"))
     $extensionHash = [Convert]::ToHexString(
@@ -408,11 +415,12 @@ try {
                 directoryName = 'BrowserIntegration/Extension'
                 fileCount = $extensionFingerprintLines.Count
                 sha256 = $extensionHash
+                files = $extensionFileEntries
                 enablement = 'manual'
             }
         }
     }
-    $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stagedManifestPath -Encoding utf8NoBOM
+    $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $stagedManifestPath -Encoding utf8NoBOM
     "$archiveHash  $archiveName" | Set-Content -LiteralPath $stagedChecksumPath -Encoding ascii -NoNewline
     "$installerHash  $installerName" |
         Set-Content -LiteralPath $stagedInstallerChecksumPath -Encoding ascii -NoNewline
