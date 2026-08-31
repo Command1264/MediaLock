@@ -222,7 +222,9 @@ Motion is short, non-blocking and disabled when Windows client-area animation is
 
 The current-target surface may show optional Now Playing artwork and a read-only timeline. Both are projections of
 the Session that would receive a command at that moment; selecting a different list row does not change them. Artwork
-failure falls back to a neutral placeholder and never changes routing state. Timeline interpolation is presentation
+and its title／artist metadata come from the same immutable provider observation; an asynchronous result from an older
+media-properties generation cannot be combined with or replace a newer observation. Artwork failure falls back to a
+neutral placeholder and never changes routing state. Timeline interpolation is presentation
 only, clamps to the last observed provider bounds and resets when the routed target disappears or changes. Playing
 interpolation uses the Effective Playback Rate and a monotonic observation anchor. It never feeds an interpolated UI
 position back into rate estimation. The slider may refresh smoothly while localized `mm:ss` text changes only when its

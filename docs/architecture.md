@@ -311,10 +311,14 @@ Phase 8C advances settings to schema v6 with the global-media-key interception p
 migrate to enabled, preserving the product's established default and every prior desktop preference.
 
 Phase 7C extends the immutable Session snapshot with optional, encoded presentation artwork. The Windows GSMTC
-Session adapter reads only bounded JPEG or PNG thumbnail payloads and caches the result until a media-properties
-change; unreadable artwork becomes absent rather than failing the catalog refresh. Core does not decode images and
-artwork does not participate in Session fingerprints or candidate ranking. The App converts the encoded payload to
-a frozen, size-constrained WPF image and otherwise shows a neutral placeholder.
+Session adapter reads only bounded JPEG or PNG thumbnail payloads. It caches title, artist, album, track number,
+playback type and artwork together as one immutable media-presentation generation while the observed metadata remains
+unchanged. A changed observation starts a new generation even if a provider omitted its media-properties event; the
+event still forces invalidation for artwork-only changes. Concurrent readers share one complete generation load, so a
+late old load cannot combine old artwork with newer text or replace the current generation. Unreadable artwork becomes
+absent rather than reusing a previous image or failing the catalog refresh. Core does not decode images and artwork
+does not participate in Session fingerprints or candidate ranking. The App converts the encoded payload to a frozen,
+size-constrained WPF image and otherwise shows a neutral placeholder.
 
 The existing immutable GSMTC timeline remains the single observation boundary. The Main ViewModel derives a
 read-only position from the routed target and a supplied `TimeProvider`: Playing advances by elapsed wall time,

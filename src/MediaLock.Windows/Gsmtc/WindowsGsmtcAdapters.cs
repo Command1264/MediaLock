@@ -88,13 +88,13 @@ internal sealed class WindowsGsmtcSessionManager : IGsmtcSessionManager
 internal sealed class WindowsGsmtcSession : IGsmtcSession, IDisposable
 {
     private readonly GlobalSystemMediaTransportControlsSession session;
-    private MediaArtwork? artwork;
-    private bool artworkDirty = true;
+    private readonly GsmtcMediaPresentationSource mediaPresentationSource;
     private bool disposed;
 
     public WindowsGsmtcSession(GlobalSystemMediaTransportControlsSession session)
     {
         this.session = session;
+        mediaPresentationSource = new GsmtcMediaPresentationSource();
         session.MediaPropertiesChanged += OnMediaPropertiesChanged;
         session.PlaybackInfoChanged += OnPlaybackInfoChanged;
         session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
@@ -116,11 +116,18 @@ internal sealed class WindowsGsmtcSession : IGsmtcSession, IDisposable
             .TryGetMediaPropertiesAsync()
             .AsTask(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (artworkDirty)
-        {
-            artworkDirty = false;
-            artwork = await TryReadArtworkAsync(properties.Thumbnail, cancellationToken);
-        }
+        var presentation = await mediaPresentationSource.ReadAsync(
+            new GsmtcMediaPropertiesObservation(
+                new MediaMetadata(
+                    properties.Title,
+                    properties.Artist,
+                    properties.AlbumTitle,
+                    properties.TrackNumber is 0 or > int.MaxValue
+                        ? null
+                        : (int)properties.TrackNumber),
+                MapPlaybackType(properties.PlaybackType),
+                token => TryReadArtworkAsync(properties.Thumbnail, token)),
+            cancellationToken);
 
         return new MediaSessionSnapshot(
             key,
@@ -128,18 +135,14 @@ internal sealed class WindowsGsmtcSession : IGsmtcSession, IDisposable
             MapPlaybackStatus(playback?.PlaybackStatus),
             MapCapabilities(playback?.Controls),
             observedAt,
-            Metadata: new MediaMetadata(
-                properties.Title,
-                properties.Artist,
-                properties.AlbumTitle,
-                properties.TrackNumber is 0 or > int.MaxValue ? null : (int)properties.TrackNumber),
+            Metadata: presentation.Metadata,
             Timeline: new MediaTimeline(
                 timeline.StartTime,
                 timeline.EndTime,
                 timeline.Position,
                 timeline.LastUpdatedTime),
-            PlaybackType: MapPlaybackType(properties.PlaybackType),
-            Artwork: artwork,
+            PlaybackType: presentation.PlaybackType,
+            Artwork: presentation.Artwork,
             ReportedPlaybackRate: playback?.PlaybackRate);
     }
 
@@ -173,6 +176,7 @@ internal sealed class WindowsGsmtcSession : IGsmtcSession, IDisposable
         session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
         session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
         session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
+        mediaPresentationSource.Dispose();
         disposed = true;
     }
 
@@ -261,7 +265,7 @@ internal sealed class WindowsGsmtcSession : IGsmtcSession, IDisposable
         GlobalSystemMediaTransportControlsSession sender,
         MediaPropertiesChangedEventArgs args)
     {
-        artworkDirty = true;
+        mediaPresentationSource.Invalidate();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
