@@ -69,6 +69,24 @@ public sealed class AppDiagnosticTests
     }
 
     [Fact]
+    public async Task BrowserIntegrationInstallCommandAcceptsARepairedStaleOwner()
+    {
+        var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+            Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+        IBrowserIntegrationInstallation installation = new ResultBrowserIntegrationInstallation(
+            BrowserIntegrationOwnershipState.OwnedStale,
+            BrowserIntegrationInstallationAction.Repaired);
+
+        var exitCode = await App.RunBrowserIntegrationInstallCommandAsync(
+            ["--install-browser-integration"],
+            installation,
+            package,
+            CancellationToken.None);
+
+        Assert.Equal(0, exitCode);
+    }
+
+    [Fact]
     public async Task UninstallCleanupRemovesTheOwnedBrowserIntegrationRegistration()
     {
         var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
@@ -206,7 +224,9 @@ public sealed class AppDiagnosticTests
     }
 
     private sealed class ResultBrowserIntegrationInstallation(
-        BrowserIntegrationOwnershipState ownershipState) : IBrowserIntegrationInstallation
+        BrowserIntegrationOwnershipState ownershipState,
+        BrowserIntegrationInstallationAction action = BrowserIntegrationInstallationAction.Preserved) :
+        IBrowserIntegrationInstallation
     {
         public Task<BrowserIntegrationInstallationResult> ApplyAsync(
             BrowserIntegrationPackageDescriptor package,
@@ -214,7 +234,7 @@ public sealed class AppDiagnosticTests
             CancellationToken cancellationToken) =>
             Task.FromResult(new BrowserIntegrationInstallationResult(
                 ownershipState,
-                BrowserIntegrationInstallationAction.Preserved));
+                action));
     }
 
     private static async Task WriteValidHostConfigurationAsync(string browserRoot)

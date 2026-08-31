@@ -281,9 +281,16 @@ public partial class App : System.Windows.Application
             package,
             BrowserIntegrationInstallationIntent.Ensure,
             cancellationToken);
-        return result.OwnershipState == BrowserIntegrationOwnershipState.OwnedCurrent
-            ? 0
-            : 2;
+        return (result.OwnershipState, result.Action) switch
+        {
+            (BrowserIntegrationOwnershipState.OwnedCurrent,
+                BrowserIntegrationInstallationAction.NoChange or
+                BrowserIntegrationInstallationAction.Installed or
+                BrowserIntegrationInstallationAction.Repaired) => 0,
+            (BrowserIntegrationOwnershipState.OwnedStale,
+                BrowserIntegrationInstallationAction.Repaired) => 0,
+            _ => 2,
+        };
     }
 
     internal static async Task RunBrowserIntegrationUninstallCleanupAsync(
