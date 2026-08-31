@@ -24,9 +24,10 @@ separately authorized operations. Inno Setup is a build-only tool and is not a M
   labeled and may be warned about or blocked by Windows security features.
 - Distribution: portable ZIP remains supported until the installed upgrade and rollback matrix passes in a clean
   Windows environment.
-- Installer language: the first package uses Inno Setup's official built-in English messages. Media Lock itself still
-  applies English or Traditional Chinese normally. A reviewed in-repository Traditional Chinese installer language
-  file may be added later; the build must not download an untrusted translation.
+- Installer language: the first `0.3.x` package used Inno Setup's official built-in English messages. The `0.4.0`
+  package adds the reviewed official Traditional Chinese translation as a pinned in-repository build input, so the
+  language selector controls the complete Setup and Uninstall wizard rather than only Media Lock custom errors. The
+  release build must not download a translation at build time.
 
 ## Implementation slices
 

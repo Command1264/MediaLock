@@ -58,15 +58,13 @@ public partial class App : System.Windows.Application
         {
             try
             {
-                var package = BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                var package = BrowserIntegrationPackageDescriptor.FromPackageRoot(
                     AppContext.BaseDirectory);
-                var exitCode = package is null
-                    ? BrowserIntegrationFailedExitCode
-                    : await RunBrowserIntegrationInstallCommandAsync(
-                        e.Args,
-                        new BrowserIntegrationInstallation(),
-                        package,
-                        CancellationToken.None);
+                var exitCode = await RunBrowserIntegrationInstallCommandAsync(
+                    e.Args,
+                    new BrowserIntegrationInstallation(),
+                    package,
+                    CancellationToken.None);
                 Shutdown(exitCode);
             }
             catch (Exception exception)

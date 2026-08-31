@@ -56,11 +56,7 @@ VersionInfoProductName=Media Lock
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "traditionalchinese"; MessagesFile: "compiler:Default.isl"
-
-[LangOptions]
-traditionalchinese.LanguageName=繁體中文
-traditionalchinese.LanguageID=$0404
+Name: "traditionalchinese"; MessagesFile: "languages\ChineseTraditional.isl"
 
 [CustomMessages]
 english.BrowserIntegrationStartFailed=Media Lock could not start Browser Integration registration. Retry the installer. (ML-BR-015)
@@ -75,7 +71,9 @@ traditionalchinese.BrowserIntegrationFailed=Media Lock 無法註冊瀏覽器整�
 [Files]
 Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; Flags: ignoreversion
 Source: "{#BrowserPayloadPath}\*"; DestDir: "{app}\BrowserIntegration"; \
-    Flags: ignoreversion recursesubdirs createallsubdirs
+    Excludes: "browser-package.json"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#BrowserPayloadPath}\browser-package.json"; DestDir: "{app}\BrowserIntegration"; \
+    Flags: ignoreversion; AfterInstall: InstallBrowserIntegration
 
 [Icons]
 Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
@@ -114,12 +112,6 @@ begin
   else
     RaiseException(ExpandConstant('{cm:BrowserIntegrationFailed}'));
   end;
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssPostInstall then
-    InstallBrowserIntegration;
 end;
 
 function TryParseReleaseVersion(

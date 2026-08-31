@@ -72,6 +72,9 @@ public sealed record BrowserIntegrationPackageDescriptor
         return new BrowserIntegrationPackageDescriptor(canonicalRoot);
     }
 
+    public static BrowserIntegrationPackageDescriptor FromPackageRoot(string packageRoot) =>
+        FromInstallationRoot(packageRoot);
+
     public static BrowserIntegrationPackageDescriptor? TryFromInstalledApplicationRoot(
         string installationRoot) =>
         TryFromInstalledApplicationRoot(

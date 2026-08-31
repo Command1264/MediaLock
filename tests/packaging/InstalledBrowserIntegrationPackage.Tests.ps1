@@ -42,6 +42,35 @@ try {
         'The portable ZIP must remain independent of installed Browser Integration.'
     Assert-Condition ($manifest.browserIntegration.installerIncluded -eq $true) `
         'Setup must include installed Browser Integration.'
+    $installerScript = Get-Content -LiteralPath (
+        Join-Path $repositoryRoot 'installer\MediaLock.iss') -Raw
+    $traditionalChineseLanguagePath = Join-Path $repositoryRoot `
+        'installer\languages\ChineseTraditional.isl'
+    Assert-Condition (Test-Path -LiteralPath $traditionalChineseLanguagePath -PathType Leaf) `
+        'Setup must vendor the reviewed Traditional Chinese Inno Setup translation.'
+    $traditionalChineseLanguage = Get-Content -LiteralPath `
+        $traditionalChineseLanguagePath -Raw
+    Assert-Condition ($installerScript -match
+        'Name:\s*"traditionalchinese";\s*MessagesFile:\s*"languages\\ChineseTraditional\.isl"') `
+        'Traditional Chinese Setup must use its complete language file instead of English messages.'
+    Assert-Condition ($installerScript -notmatch
+        'Name:\s*"traditionalchinese";\s*MessagesFile:\s*"compiler:Default\.isl"') `
+        'Setup must not advertise Traditional Chinese while displaying the English wizard.'
+    Assert-Condition ($traditionalChineseLanguage -match
+        '(?m)^LanguageName=繁體中文\s*$') `
+        'The vendored translation must identify itself as Traditional Chinese.'
+    Assert-Condition ($traditionalChineseLanguage -match
+        '(?m)^LanguageID=\$0404\s*$') `
+        'The vendored translation must retain the Traditional Chinese language ID.'
+    Assert-Condition ($traditionalChineseLanguage -match
+        '(?m)^WelcomeLabel1=歡迎使用 \[name\] 安裝程式\s*$') `
+        'The vendored translation must include the Setup wizard content, not only language metadata.'
+    Assert-Condition ($installerScript -match
+        'Source:\s*"\{#BrowserPayloadPath\}\\browser-package\.json"[\s\S]{0,300}AfterInstall:\s*InstallBrowserIntegration') `
+        'Setup must register Browser Integration inside the rollback-capable Files transaction.'
+    Assert-Condition ($installerScript -notmatch
+        'CurStepChanged[\s\S]+ssPostInstall[\s\S]+InstallBrowserIntegration') `
+        'Setup must not defer Browser Integration registration past the rollback boundary.'
     Assert-Condition ($manifest.browserIntegration.extensionId -eq `
         'kggfkkiifnclhhmibdglkbdfbacakemn') `
         'The artifact must retain the pinned production Extension ID.'
