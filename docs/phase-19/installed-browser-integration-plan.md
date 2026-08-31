@@ -5,6 +5,8 @@ Issue: [#74](https://github.com/Command1264/MediaLock/issues/74)
 Status: implemented on the Phase 19 task branch; automated verification and the exact eight-row candidate matrix are
 required before merge.
 
+Version line: `0.4.0`; candidate evidence begins with `0.4.0-rc.1`.
+
 ## Outcome
 
 Make the installed Media Lock package own the complete current-user Browser Integration lifecycle. A person installs

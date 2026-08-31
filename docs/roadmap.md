@@ -793,6 +793,8 @@ is closed. See the
 
 ## Phase 19 — Installed Browser Integration lifecycle
 
+Version line: `0.4.0`; the first exact candidate is `0.4.0-rc.1`.
+
 Make the installed Media Lock package own the current-user Browser Integration lifecycle. The installed payload
 contains a version-matched, self-contained Browser Host and fixed-ID Extension files; Chromium launches the Host on
 demand, so the user never builds, registers or separately starts it. One deep installation Module owns exact package
@@ -814,6 +816,7 @@ Exit criteria:
 - Deterministic ownership／path／atomicity tests, installer transaction tests, full automated regressions and the named
   eight-row clean-Windows manual matrix pass for one exact candidate.
 
-Status: planned for [GitHub Issue #74](https://github.com/Command1264/MediaLock/issues/74); no installed package or
-registration behavior has changed. See the
+Status: implemented on the Phase 19 task branch for
+[GitHub Issue #74](https://github.com/Command1264/MediaLock/issues/74); the exact candidate must pass the eight-row
+manual matrix before merge. See the
 [Phase 19 installed Browser Integration plan](phase-19/installed-browser-integration-plan.md).

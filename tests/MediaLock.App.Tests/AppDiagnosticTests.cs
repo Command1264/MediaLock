@@ -326,7 +326,7 @@ public sealed class AppDiagnosticTests
                 schemaVersion = 1,
                 product = "Media Lock Browser Integration",
                 appId = "f52fcb56-6161-4695-89e7-00ee59069827",
-                version = "0.3.1-rc.1",
+                version = "0.4.0-rc.1",
                 sourceCommit = new string('a', 40),
                 extensionId = BrowserMediaAdapterOptions.ProductionExtensionId,
                 hostSha256 = HashFile(Path.Combine(browserRoot, "MediaLock.BrowserHost.exe")),

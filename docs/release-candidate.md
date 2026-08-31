@@ -49,7 +49,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
 Then create the formal artifact:
 
 ```powershell
-& .\eng\Publish-ReleaseCandidate.ps1 -Version 0.3.1-rc.1
+& .\eng\Publish-ReleaseCandidate.ps1 -Version 0.4.0-rc.1
 ```
 
 The command refuses to overwrite existing outputs and refuses dirty source by default. It fingerprints tracked and
@@ -59,11 +59,11 @@ during the build. `-AllowDirty` exists only for explicitly disclosed test artifa
 
 Expected files:
 
-- `artifacts\MediaLock-0.3.1-rc.1-win-x64.zip`
-- `artifacts\MediaLock-0.3.1-rc.1-win-x64.manifest.json`
-- `artifacts\MediaLock-0.3.1-rc.1-win-x64.sha256`
-- `artifacts\MediaLock-Setup-0.3.1-rc.1-win-x64.exe`
-- `artifacts\MediaLock-Setup-0.3.1-rc.1-win-x64.sha256`
+- `artifacts\MediaLock-0.4.0-rc.1-win-x64.zip`
+- `artifacts\MediaLock-0.4.0-rc.1-win-x64.manifest.json`
+- `artifacts\MediaLock-0.4.0-rc.1-win-x64.sha256`
+- `artifacts\MediaLock-Setup-0.4.0-rc.1-win-x64.exe`
+- `artifacts\MediaLock-Setup-0.4.0-rc.1-win-x64.sha256`
 
 The ZIP must contain exactly one file named `MediaLock.exe`. Manifest schema 4 is the source of truth for Phase 19
 source-built artifacts: version, source commit, SDK, Inno version, RID, dirty/signing state, compression state, payload
