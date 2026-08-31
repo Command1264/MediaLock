@@ -74,6 +74,14 @@ try {
         'The installed package ownership receipt must use schema 1.'
     Assert-Condition ($manifest.browserIntegration.ownershipReceipt.sha256 -match '^[0-9a-f]{64}$') `
         'The artifact must record the ownership receipt SHA-256.'
+    Assert-Condition ($manifest.browserIntegration.nativeMessagingManifest.fileName -eq
+        'BrowserIntegration/native-host-manifest.json') `
+        'The artifact must name the generated installed Native Messaging manifest.'
+    Assert-Condition ($manifest.browserIntegration.nativeMessagingManifest.generatedAtInstall -eq $true) `
+        'The artifact must distinguish the install-path-specific generated manifest.'
+    Assert-Condition ($manifest.browserIntegration.nativeMessagingManifest.templateSha256 -match
+        '^[0-9a-f]{64}$') `
+        'The artifact must hash the generated Native Messaging manifest template.'
 
     $archivePath = Join-Path $temporaryRoot "MediaLock-$version-win-x64.zip"
     $expandedRoot = Join-Path $temporaryRoot 'portable'

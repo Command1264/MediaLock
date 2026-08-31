@@ -284,6 +284,16 @@ try {
         [Text.Encoding]::UTF8.GetBytes(($extensionFingerprintLines -join "`n"))
     $extensionHash = [Convert]::ToHexString(
         [Security.Cryptography.SHA256]::HashData($extensionFingerprintBytes)).ToLowerInvariant()
+    $nativeManifestTemplate = [ordered]@{
+        name = 'com.command1264.medialock.browser'
+        description = 'Media Lock page-level browser media bridge'
+        path = '{HOST_EXECUTABLE_PATH}'
+        type = 'stdio'
+        allowed_origins = @("chrome-extension://$extensionId/")
+    } | ConvertTo-Json -Depth 3
+    $nativeManifestTemplateHash = [Convert]::ToHexString(
+        [Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes($nativeManifestTemplate))).ToLowerInvariant()
 
     $browserPackageReceiptPath = Join-Path $browserPayloadRoot 'browser-package.json'
     [ordered]@{
@@ -410,6 +420,11 @@ try {
                 fileName = 'BrowserIntegration/browser-package.json'
                 schemaVersion = 1
                 sha256 = $browserPackageReceiptHash
+            }
+            nativeMessagingManifest = [ordered]@{
+                fileName = 'BrowserIntegration/native-host-manifest.json'
+                generatedAtInstall = $true
+                templateSha256 = $nativeManifestTemplateHash
             }
             extension = [ordered]@{
                 directoryName = 'BrowserIntegration/Extension'

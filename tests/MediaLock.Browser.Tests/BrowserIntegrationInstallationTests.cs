@@ -104,6 +104,69 @@ public sealed class BrowserIntegrationInstallationTests
     }
 
     [Fact]
+    public async Task EnsureRejectsABrowserIntegrationReparsePointWithoutTouchingItsTarget()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var installationRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+        var outsideRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationOutside-{Guid.NewGuid():N}");
+        var browserLink = Path.Combine(installationRoot, "BrowserIntegration");
+
+        try
+        {
+            Directory.CreateDirectory(installationRoot);
+            await WriteValidPackagePayloadAsync(outsideRoot);
+            var outsideBrowserRoot = Path.Combine(outsideRoot, "BrowserIntegration");
+            try
+            {
+                Directory.CreateSymbolicLink(browserLink, outsideBrowserRoot);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return;
+            }
+
+            var markerPath = Path.Combine(outsideBrowserRoot, "outside-marker.txt");
+            await File.WriteAllTextAsync(markerPath, "preserve");
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installationRoot);
+
+            var result = await installation.ApplyAsync(
+                package,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.OwnedDamaged, result.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.Preserved, result.Action);
+            Assert.True(File.Exists(markerPath));
+            Assert.False(File.Exists(Path.Combine(outsideBrowserRoot, "native-host-manifest.json")));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(browserLink))
+            {
+                Directory.Delete(browserLink);
+            }
+
+            if (Directory.Exists(installationRoot))
+            {
+                Directory.Delete(installationRoot, recursive: true);
+            }
+
+            if (Directory.Exists(outsideRoot))
+            {
+                Directory.Delete(outsideRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task RemoveOwnedRestoresRegistrationWhenManifestRemovalFails()
     {
         var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";

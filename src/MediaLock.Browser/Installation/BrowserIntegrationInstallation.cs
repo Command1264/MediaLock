@@ -49,6 +49,13 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
         ArgumentNullException.ThrowIfNull(package);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (!IsPackagePathSafe(package))
+        {
+            return Task.FromResult(new BrowserIntegrationInstallationResult(
+                BrowserIntegrationOwnershipState.OwnedDamaged,
+                BrowserIntegrationInstallationAction.Preserved));
+        }
+
         var expectedManifest = CreateManifest(package.HostExecutablePath);
         var registryPath = $@"{registryRoot}\{NativeMessagingHostName}";
         var registration = ReadRegistration(registryPath);
@@ -69,6 +76,58 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
             _ => throw new ArgumentOutOfRangeException(nameof(intent), intent, null),
         };
     }
+
+    private static bool IsPackagePathSafe(BrowserIntegrationPackageDescriptor package)
+    {
+        try
+        {
+            if (IsReparsePoint(package.InstallationRoot))
+            {
+                return false;
+            }
+
+            if (!Directory.Exists(package.BrowserIntegrationRoot))
+            {
+                return true;
+            }
+
+            var pending = new Stack<DirectoryInfo>();
+            pending.Push(new DirectoryInfo(package.BrowserIntegrationRoot));
+            while (pending.Count > 0)
+            {
+                var directory = pending.Pop();
+                if (IsReparsePoint(directory.FullName))
+                {
+                    return false;
+                }
+
+                foreach (var entry in directory.EnumerateFileSystemInfos())
+                {
+                    if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return false;
+                    }
+
+                    if (entry is DirectoryInfo childDirectory)
+                    {
+                        pending.Push(childDirectory);
+                    }
+                }
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsReparsePoint(string path) =>
+        File.Exists(path) || Directory.Exists(path)
+            ? (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0
+            : false;
 
     private BrowserIntegrationInstallationResult Ensure(
         BrowserIntegrationPackageDescriptor package,
