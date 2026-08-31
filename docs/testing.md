@@ -716,6 +716,11 @@ clean supported Windows environment. The Host must start without a separately in
 remove the exact owned registration while preserving settings, browser-owned permission state and any replacement
 foreign registration.
 
+The local package contract is `tests/packaging/InstalledBrowserIntegrationPackage.Tests.ps1`. The Windows Sandbox
+transaction scripts additionally launch the installed Host with its production origin and require it to reach its
+bounded connection timeout without a machine-wide runtime. Setup consumes the composition command's stable process
+result; a nonzero registration result must fail visibly rather than leaving a successful-looking partial install.
+
 Every exact candidate repeats two independent compatibility lanes: no Extension installed retains the complete GSMTC
 suite without a blocking Browser prompt, while the manually enabled bundled Extension launches the installed Host and
 passes exact Browser Session Lock Play／Pause／Toggle／Seek, reconnect, target-loss and competitor-isolation checks.

@@ -2,7 +2,8 @@
 
 Issue: [#74](https://github.com/Command1264/MediaLock/issues/74)
 
-Status: planned; no installed package, registration or release behavior has changed yet.
+Status: implemented on the Phase 19 task branch; automated verification and the exact eight-row candidate matrix are
+required before merge.
 
 ## Outcome
 
