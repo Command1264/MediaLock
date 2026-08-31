@@ -14,7 +14,7 @@ internal static class MediaSourceGroupProjection
 
         foreach (var session in sessions)
         {
-            var key = $"gsmtc-application:{session.SourceApplication}";
+            var key = SessionGroupKey(session.SourceApplication);
             var group = GetOrAdd(
                 builders,
                 groupsByKey,
@@ -26,23 +26,21 @@ internal static class MediaSourceGroupProjection
 
         foreach (var target in browserTargets)
         {
-            var browserFamily = target.SourceGroup?.DisplayName;
-            var group = browserFamily is null
-                ? null
-                : builders.FirstOrDefault(candidate =>
-                    candidate.Sessions.Count > 0 &&
-                    string.Equals(
-                        candidate.DisplayName,
-                        browserFamily,
-                        StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(
-                        candidate.SourceApplication,
-                        browserFamily,
-                        StringComparison.OrdinalIgnoreCase));
+            var sourceGroup = target.SourceGroup;
+            var sourceGroupDisplayName = sourceGroup?.DisplayName;
+            GroupBuilder? group = null;
+            if (sourceGroup is not null &&
+                IsSupportedBrowserFamilyGroup(sourceGroup.Key) &&
+                groupsByKey.TryGetValue(sourceGroup.Key, out var matchingSessionGroup) &&
+                matchingSessionGroup.Sessions.Count > 0)
+            {
+                group = matchingSessionGroup;
+            }
+
             if (group is null)
             {
                 var key = target.SourceGroup?.Key ?? $"browser-target:{target.Id}";
-                var displayName = browserFamily ?? target.SourceDisplayName;
+                var displayName = sourceGroupDisplayName ?? target.SourceDisplayName;
                 group = GetOrAdd(builders, groupsByKey, key, displayName);
             }
 
@@ -59,6 +57,17 @@ internal static class MediaSourceGroupProjection
                 expandedState?.GetValueOrDefault(builder.Key) ?? true))
             .ToArray();
     }
+
+    private static string SessionGroupKey(string sourceApplication) => sourceApplication switch
+    {
+        "Brave" => "browser-family:brave",
+        "Chrome" => "browser-family:chrome",
+        _ => $"gsmtc-application:{sourceApplication}",
+    };
+
+    private static bool IsSupportedBrowserFamilyGroup(string key) => key is
+        "browser-family:brave" or
+        "browser-family:chrome";
 
     private static GroupBuilder GetOrAdd(
         ICollection<GroupBuilder> builders,

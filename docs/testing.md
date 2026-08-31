@@ -672,6 +672,10 @@ The Core／Application seam slice additionally proves that an authoritative exac
 named GSMTC duplicate, while same-title pages and uncorrelated Brave GSMTC targets remain distinct. Capability and
 expected-target rejection perform zero Adapter calls; every returned outcome performs exactly one call and Outcome
 Unknown is never retried. These are deterministic seam tests, not evidence that a production Browser Adapter exists.
+Presentation grouping tests use the exact supported raw GSMTC application identities and provider family keys. They
+require ordinary Brave and Chrome Sessions to share the matching expandable group even when Chrome's friendly display
+name is `Google Chrome`, while installed PWAs and unsupported or unrelated application identities remain separate.
+Display prose is never a grouping key.
 
 Every production candidate runs two independent compositions:
 

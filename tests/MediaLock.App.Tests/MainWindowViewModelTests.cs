@@ -54,6 +54,87 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public void ChromeBrowserPageGroupsWithItsOrdinaryGsmtcApplicationIdentity()
+    {
+        var session = new SessionItemViewModel(
+            new SessionKey("chrome-group"),
+            "Chrome",
+            "Google Chrome",
+            "Chrome",
+            "Big Buck Bunny",
+            "Unknown artist",
+            "Playing",
+            MediaCommandCapabilities.Play,
+            PlaybackStatus.Playing,
+            null,
+            null);
+        var targetId = MediaTargetId.FromBrowserPageBinding("chrome-page-binding");
+        var browserTarget = new BrowserTargetItemViewModel(
+            targetId,
+            "Big Buck Bunny",
+            "Big Buck Bunny",
+            "Unknown artist",
+            "Playing",
+            targetId.ToString(),
+            MediaCommandCapabilities.Play,
+            new MediaSourceGroupHint("browser-family:chrome", "Google Chrome"));
+
+        var group = Assert.Single(MediaSourceGroupProjection.Create(
+            [session],
+            [browserTarget]));
+
+        Assert.Equal("browser-family:chrome", group.Key);
+        Assert.Equal("Google Chrome", group.DisplayName);
+        Assert.Same(browserTarget, Assert.Single(group.BrowserTargets));
+        Assert.Same(session, Assert.Single(group.Sessions));
+    }
+
+    [Theory]
+    [InlineData("MSEdge", "Microsoft Edge")]
+    [InlineData("Vivaldi", "Vivaldi")]
+    [InlineData("Opera", "Opera")]
+    public void ChromeBrowserPageDoesNotGroupUnsupportedChromiumGsmtcApplications(
+        string sourceApplication,
+        string displayName)
+    {
+        var session = new SessionItemViewModel(
+            new SessionKey($"unsupported-{sourceApplication}"),
+            sourceApplication,
+            displayName,
+            sourceApplication,
+            "Unrelated media",
+            "Unknown artist",
+            "Playing",
+            MediaCommandCapabilities.Play,
+            PlaybackStatus.Playing,
+            null,
+            null);
+        var targetId = MediaTargetId.FromBrowserPageBinding(
+            $"chrome-page-binding-{sourceApplication}");
+        var browserTarget = new BrowserTargetItemViewModel(
+            targetId,
+            "Big Buck Bunny",
+            "Big Buck Bunny",
+            "Unknown artist",
+            "Playing",
+            targetId.ToString(),
+            MediaCommandCapabilities.Play,
+            new MediaSourceGroupHint("browser-family:chrome", "Google Chrome"));
+
+        var groups = MediaSourceGroupProjection.Create([session], [browserTarget]);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Contains(groups, group =>
+            group.Sessions.Count == 1 &&
+            group.Sessions[0].SourceApplication == sourceApplication &&
+            group.BrowserTargets.Count == 0);
+        Assert.Contains(groups, group =>
+            group.BrowserTargets.Count == 1 &&
+            group.BrowserTargets[0].Id == targetId &&
+            group.Sessions.Count == 0);
+    }
+
+    [Fact]
     public void MediaSourcesGroupBrowserPagesWithOnlyTheMatchingOrdinaryGsmtcApplication()
     {
         var observedAt = DateTimeOffset.Parse("2026-08-28T00:00:00Z");

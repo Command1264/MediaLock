@@ -199,7 +199,9 @@ ambiguous same-application replacements leave the list unselected rather than ch
 continuity does not change the Locked Target or routing target.
 The main media-source surface groups exact Browser page targets and ordinary browser-owned GSMTC Sessions under one
 expandable presentation source when the Browser provider supplies a family hint and the GSMTC application identity is
-an exact ordinary-browser match. Installed PWAs and other distinct source-application identities remain separate.
+an exact supported ordinary-browser match. Matching uses the family key and raw GSMTC source-application identity;
+localized or friendly display names never participate in identity. Installed PWAs and other distinct
+source-application identities remain separate.
 This visual grouping does not create Authoritative Media Target Correlation, merge identities or hide either control
 path. Selecting the group header represents the available GSMTC application scope; selecting an exact page or Windows
 Session child retains that target's own supported actions. The existing **Lock Session** action locks either selected

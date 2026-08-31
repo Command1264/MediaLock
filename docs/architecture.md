@@ -564,7 +564,9 @@ target loss publishes Suspended and cannot redirect the correction to a replacem
 
 The Browser Adapter also attaches a provider-owned, presentation-only browser-family group hint to each Browser target.
 The App presentation Module may place an exact ordinary-browser GSMTC application and those Browser pages inside one
-expandable visual group, while installed PWA identities remain separate. This grouping is not correlation evidence:
+expandable visual group, while installed PWA identities remain separate. The Module maps only the explicitly supported
+raw ordinary-browser GSMTC identities to provider-owned family keys; friendly or localized display names never select
+a group. This grouping is not correlation evidence:
 children retain provider-qualified identities, commands still route through their original Adapter and an
 uncorrelated GSMTC child remains visible. Group expansion and selection are separate operations, and the WPF surface
 uses one bounded outer scrollbar instead of nested or independently growing target lists. The App selection Module
