@@ -374,6 +374,122 @@ public sealed class BrowserIntegrationInstallationTests
         }
     }
 
+    [Fact]
+    public async Task EnsureReplacesARecognizedStaleInstalledPackageOnce()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var oldInstallationRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+        var newInstallationRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+
+        try
+        {
+            await WriteValidPackagePayloadAsync(oldInstallationRoot);
+            await WriteValidPackagePayloadAsync(newInstallationRoot);
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var oldPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(oldInstallationRoot);
+            var newPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(newInstallationRoot);
+            await installation.ApplyAsync(
+                oldPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            var upgraded = await installation.ApplyAsync(
+                newPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+            var current = await installation.ApplyAsync(
+                newPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.OwnedStale, upgraded.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.Repaired, upgraded.Action);
+            Assert.Equal(BrowserIntegrationOwnershipState.OwnedCurrent, current.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.NoChange, current.Action);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(oldInstallationRoot))
+            {
+                Directory.Delete(oldInstallationRoot, recursive: true);
+            }
+
+            if (Directory.Exists(newInstallationRoot))
+            {
+                Directory.Delete(newInstallationRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task EnsurePreservesADevelopmentRegistrationWithoutAnOwnershipReceipt()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var developmentRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+        var installedRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"MediaLock-BrowserInstallationTests-{Guid.NewGuid():N}");
+
+        try
+        {
+            await WriteValidPackagePayloadAsync(developmentRoot);
+            await WriteValidPackagePayloadAsync(installedRoot);
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var developmentPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(developmentRoot);
+            var installedPackage = BrowserIntegrationPackageDescriptor.FromInstallationRoot(installedRoot);
+            await installation.ApplyAsync(
+                developmentPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+            File.Delete(Path.Combine(
+                developmentRoot,
+                "BrowserIntegration",
+                "browser-package.json"));
+
+            var result = await installation.ApplyAsync(
+                installedPackage,
+                BrowserIntegrationInstallationIntent.Ensure,
+                CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.Foreign, result.OwnershipState);
+            Assert.Equal(BrowserIntegrationInstallationAction.Preserved, result.Action);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+            if (Directory.Exists(developmentRoot))
+            {
+                Directory.Delete(developmentRoot, recursive: true);
+            }
+
+            if (Directory.Exists(installedRoot))
+            {
+                Directory.Delete(installedRoot, recursive: true);
+            }
+        }
+    }
+
+    private static async Task WriteValidPackagePayloadAsync(string installationRoot)
+    {
+        var browserRoot = Path.Combine(installationRoot, "BrowserIntegration");
+        Directory.CreateDirectory(browserRoot);
+        await File.WriteAllBytesAsync(
+            Path.Combine(browserRoot, "MediaLock.BrowserHost.exe"),
+            [0x4d, 0x5a]);
+        await WriteValidHostConfigurationAsync(browserRoot);
+    }
+
     private static async Task WriteValidHostConfigurationAsync(string browserRoot)
     {
         var configurationPath = Path.Combine(browserRoot, "browser-host.json");

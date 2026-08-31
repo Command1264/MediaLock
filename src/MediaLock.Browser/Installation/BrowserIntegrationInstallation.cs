@@ -107,6 +107,16 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
 
         if (registration.Exists)
         {
+            if (TryResolveOwnedPackage(registration.ManifestPath, out _) &&
+                IsPackagePayloadValid(package))
+            {
+                return ReplaceStaleRegistration(
+                    package,
+                    registryPath,
+                    registration.ManifestPath!,
+                    expectedManifest);
+            }
+
             return new BrowserIntegrationInstallationResult(
                 BrowserIntegrationOwnershipState.Foreign,
                 BrowserIntegrationInstallationAction.Preserved);
@@ -192,6 +202,43 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
             BrowserIntegrationInstallationAction.Removed);
     }
 
+    private BrowserIntegrationInstallationResult ReplaceStaleRegistration(
+        BrowserIntegrationPackageDescriptor package,
+        string registryPath,
+        string staleManifestPath,
+        string expectedManifest)
+    {
+        var previousManifest = File.Exists(package.NativeMessagingManifestPath)
+            ? File.ReadAllBytes(package.NativeMessagingManifestPath)
+            : null;
+        WriteManifestAtomically(package.NativeMessagingManifestPath, expectedManifest);
+        try
+        {
+            using var key = registryHive.OpenSubKey(registryPath, writable: true);
+            if (key is null || !HasExactRegistrationValue(key, staleManifestPath))
+            {
+                RestoreManifest(package.NativeMessagingManifestPath, previousManifest);
+                return new BrowserIntegrationInstallationResult(
+                    BrowserIntegrationOwnershipState.Foreign,
+                    BrowserIntegrationInstallationAction.Preserved);
+            }
+
+            key.SetValue(
+                string.Empty,
+                package.NativeMessagingManifestPath,
+                RegistryValueKind.String);
+        }
+        catch
+        {
+            RestoreManifest(package.NativeMessagingManifestPath, previousManifest);
+            throw;
+        }
+
+        return new BrowserIntegrationInstallationResult(
+            BrowserIntegrationOwnershipState.OwnedStale,
+            BrowserIntegrationInstallationAction.Repaired);
+    }
+
     private RegistrationSnapshot ReadRegistration(string registryPath)
     {
         using var key = registryHive.OpenSubKey(registryPath, writable: false);
@@ -209,6 +256,90 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
             true,
             key.GetValue(string.Empty) as string,
             hasExactValueShape);
+    }
+
+    private static bool HasExactRegistrationValue(RegistryKey key, string expectedManifestPath)
+    {
+        var valueNames = key.GetValueNames();
+        return valueNames.Length == 1 &&
+            valueNames[0].Length == 0 &&
+            key.GetSubKeyNames().Length == 0 &&
+            string.Equals(
+                key.GetValue(string.Empty) as string,
+                expectedManifestPath,
+                StringComparison.Ordinal);
+    }
+
+    private static bool TryResolveOwnedPackage(
+        string? manifestPath,
+        out BrowserIntegrationPackageDescriptor? package)
+    {
+        package = null;
+        if (string.IsNullOrWhiteSpace(manifestPath) ||
+            !Path.IsPathFullyQualified(manifestPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var canonicalManifestPath = Path.GetFullPath(manifestPath);
+            if (!string.Equals(
+                    Path.GetFileName(canonicalManifestPath),
+                    "native-host-manifest.json",
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var browserRoot = Directory.GetParent(canonicalManifestPath);
+            var installationRoot = browserRoot?.Parent;
+            if (browserRoot is null ||
+                installationRoot is null ||
+                !string.Equals(browserRoot.Name, "BrowserIntegration", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var candidate = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+                installationRoot.FullName);
+            if (!string.Equals(
+                    candidate.NativeMessagingManifestPath,
+                    canonicalManifestPath,
+                    StringComparison.Ordinal) ||
+                !IsPackagePayloadValid(candidate) ||
+                !File.Exists(candidate.NativeMessagingManifestPath) ||
+                !string.Equals(
+                    File.ReadAllText(candidate.NativeMessagingManifestPath),
+                    CreateManifest(candidate.HostExecutablePath),
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            package = candidate;
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string CreateManifest(string hostExecutablePath)
