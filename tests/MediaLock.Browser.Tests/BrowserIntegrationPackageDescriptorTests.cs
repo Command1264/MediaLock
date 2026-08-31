@@ -90,6 +90,71 @@ public sealed class BrowserIntegrationPackageDescriptorTests
         }
     }
 
+    [Theory]
+    [InlineData("relative-install-root")]
+    [InlineData(".\\escaped-install-root")]
+    public void RelativeOrEscapedRelativeApplicationRootIsRejected(string applicationRoot)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                applicationRoot,
+                Registry.CurrentUser,
+                $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}"));
+    }
+
+    [Fact]
+    public void MalformedInstalledOwnerPathDoesNotQualify()
+    {
+        var uninstallSubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var installationRoot = CreateInstallationRoot();
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(uninstallSubKey, writable: true))
+            {
+                key.SetValue("InstallLocation", "not-a-fully-qualified-path", RegistryValueKind.String);
+            }
+
+            var descriptor = BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                installationRoot,
+                Registry.CurrentUser,
+                uninstallSubKey);
+
+            Assert.Null(descriptor);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(uninstallSubKey, throwOnMissingSubKey: false);
+            Directory.Delete(installationRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CanonicalEscapedOwnerPathQualifiesTheExactRoot()
+    {
+        var uninstallSubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var installationRoot = CreateInstallationRoot();
+        try
+        {
+            var escapedRoot = Path.Combine(installationRoot, "unused", "..");
+            using (var key = Registry.CurrentUser.CreateSubKey(uninstallSubKey, writable: true))
+            {
+                key.SetValue("InstallLocation", escapedRoot, RegistryValueKind.String);
+            }
+
+            var descriptor = BrowserIntegrationPackageDescriptor.TryFromInstalledApplicationRoot(
+                installationRoot.ToUpperInvariant(),
+                Registry.CurrentUser,
+                uninstallSubKey);
+
+            Assert.NotNull(descriptor);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(uninstallSubKey, throwOnMissingSubKey: false);
+            Directory.Delete(installationRoot, recursive: true);
+        }
+    }
+
     private static string CreateInstallationRoot()
     {
         var installationRoot = Path.Combine(
