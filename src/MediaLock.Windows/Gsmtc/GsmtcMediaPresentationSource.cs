@@ -12,6 +12,8 @@ internal sealed record GsmtcMediaPropertiesObservation(
     MediaPlaybackType PlaybackType,
     Func<CancellationToken, ValueTask<MediaArtwork?>> LoadArtworkAsync);
 
+internal readonly record struct GsmtcMediaObservationToken(long InvalidationRevision);
+
 internal sealed class GsmtcMediaPresentationSource : IDisposable
 {
     private readonly Lock sync = new();
@@ -20,7 +22,24 @@ internal sealed class GsmtcMediaPresentationSource : IDisposable
     private long invalidationRevision;
     private bool disposed;
 
+    public GsmtcMediaObservationToken CaptureObservationToken()
+    {
+        lock (sync)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return new GsmtcMediaObservationToken(invalidationRevision);
+        }
+    }
+
     public ValueTask<GsmtcMediaPresentation> ReadAsync(
+        GsmtcMediaPropertiesObservation observation,
+        CancellationToken cancellationToken) => ReadAsync(
+            CaptureObservationToken(),
+            observation,
+            cancellationToken);
+
+    public ValueTask<GsmtcMediaPresentation> ReadAsync(
+        GsmtcMediaObservationToken observationToken,
         GsmtcMediaPropertiesObservation observation,
         CancellationToken cancellationToken)
     {
@@ -30,8 +49,15 @@ internal sealed class GsmtcMediaPresentationSource : IDisposable
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (observationToken.InvalidationRevision != invalidationRevision)
+            {
+                load = LoadAsync(observation, lifetimeCancellation.Token).AsTask();
+                return new ValueTask<GsmtcMediaPresentation>(
+                    load.WaitAsync(cancellationToken));
+            }
+
             var key = new PresentationGenerationKey(
-                invalidationRevision,
+                observationToken.InvalidationRevision,
                 observation.Metadata,
                 observation.PlaybackType);
             if (currentGeneration is null || currentGeneration.Key != key)

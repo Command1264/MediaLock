@@ -112,11 +112,13 @@ internal sealed class WindowsGsmtcSession : IGsmtcSession, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         var playback = session.GetPlaybackInfo();
         var timeline = session.GetTimelineProperties();
+        var observationToken = mediaPresentationSource.CaptureObservationToken();
         var properties = await session
             .TryGetMediaPropertiesAsync()
             .AsTask(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var presentation = await mediaPresentationSource.ReadAsync(
+            observationToken,
             new GsmtcMediaPropertiesObservation(
                 new MediaMetadata(
                     properties.Title,

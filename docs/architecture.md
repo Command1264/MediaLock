@@ -316,7 +316,9 @@ playback type and artwork together as one immutable media-presentation generatio
 unchanged. A changed observation starts a new generation even if a provider omitted its media-properties event; the
 event still forces invalidation for artwork-only changes. Concurrent readers share one complete generation load, so a
 late old load cannot combine old artwork with newer text or replace the current generation. Unreadable artwork becomes
-absent rather than reusing a previous image or failing the catalog refresh. Core does not decode images and artwork
+absent rather than reusing a previous image or failing the catalog refresh. The adapter captures the generation token
+before requesting WinRT media properties; an event arriving during that asynchronous request prevents the completed
+observation from populating the newer generation. Core does not decode images and artwork
 does not participate in Session fingerprints or candidate ranking. The App converts the encoded payload to a frozen,
 size-constrained WPF image and otherwise shows a neutral placeholder.
 

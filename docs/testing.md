@@ -168,7 +168,9 @@ capability probe and is not part of the production UI.
 The Windows GSMTC presentation-source seam additionally drives concurrent reads after invalidation, out-of-order
 generation completion, transient load failure and a successor without artwork. These tests require title／artist／type
 and artwork to move as one immutable observation, prevent a late predecessor from replacing the current generation
-and forbid reuse of a prior thumbnail when the current media reports none.
+and forbid reuse of a prior thumbnail when the current media reports none. A deterministic event-race test captures
+an observation token before invalidation, completes the old observation afterward and proves that result cannot
+populate the new generation even when its metadata and playback type are unchanged.
 
 Phase 8A unit tests the Probe's invariant numeric parsing, finite/non-negative validation, 100-nanosecond tick
 conversion, invalid timeline handling and inclusive timeline bounds. Hardware-assisted evidence must not infer

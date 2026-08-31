@@ -159,6 +159,27 @@ public sealed class GsmtcMediaPresentationSourceTests
         Assert.Equal(0x02, replacement.Artwork!.Bytes[^1]);
     }
 
+    [Fact]
+    public async Task ObservationStartedBeforeInvalidationCannotPopulateTheNewGeneration()
+    {
+        using var source = new GsmtcMediaPresentationSource();
+        var staleToken = source.CaptureObservationToken();
+        var staleObservation = CreateObservation("Same", 0x01, static () => { });
+        source.Invalidate();
+
+        var stale = await source.ReadAsync(
+            staleToken,
+            staleObservation,
+            CancellationToken.None);
+        var current = await source.ReadAsync(
+            source.CaptureObservationToken(),
+            CreateObservation("Same", 0x02, static () => { }),
+            CancellationToken.None);
+
+        Assert.Equal(0x01, stale.Artwork!.Bytes[^1]);
+        Assert.Equal(0x02, current.Artwork!.Bytes[^1]);
+    }
+
     private static GsmtcMediaPropertiesObservation CreateObservation(
         string title,
         byte marker,
