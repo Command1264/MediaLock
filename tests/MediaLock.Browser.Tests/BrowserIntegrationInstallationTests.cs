@@ -514,6 +514,7 @@ public sealed class BrowserIntegrationInstallationTests
             Assert.Equal(BrowserIntegrationInstallationAction.Repaired, upgraded.Action);
             Assert.Equal(BrowserIntegrationOwnershipState.OwnedCurrent, current.OwnershipState);
             Assert.Equal(BrowserIntegrationInstallationAction.NoChange, current.Action);
+            Assert.False(File.Exists(oldPackage.NativeMessagingManifestPath));
         }
         finally
         {

@@ -164,6 +164,31 @@ Assert-Condition (
     (Get-FileHash -LiteralPath $browserPackageReceipt -Algorithm SHA256).Hash.ToLowerInvariant() -eq
         $manifest.browserIntegration.ownershipReceipt.sha256) `
     'Installed Browser Integration ownership receipt does not match the staged payload.'
+$hostStartInfo = [Diagnostics.ProcessStartInfo]::new()
+$hostStartInfo.FileName = $browserHost
+$hostStartInfo.Arguments =
+    'chrome-extension://kggfkkiifnclhhmibdglkbdfbacakemn/'
+$hostStartInfo.UseShellExecute = $false
+$hostStartInfo.CreateNoWindow = $true
+$hostStartInfo.RedirectStandardInput = $true
+$hostStartInfo.RedirectStandardOutput = $true
+$hostStartInfo.RedirectStandardError = $true
+$hostProcess = [Diagnostics.Process]::Start($hostStartInfo)
+try {
+    $hostProcess.StandardInput.Close()
+    Assert-Condition ($hostProcess.WaitForExit(10000)) `
+        'Installed self-contained Browser Host did not exit within its bounded connection timeout.'
+    Assert-Condition ($hostProcess.ExitCode -eq 0) `
+        "Installed self-contained Browser Host failed its clean launch probe: $($hostProcess.StandardError.ReadToEnd())"
+}
+finally {
+    if (-not $hostProcess.HasExited) {
+        $hostProcess.Kill()
+        $hostProcess.WaitForExit()
+    }
+
+    $hostProcess.Dispose()
+}
 $installedBrowserPackage =
     Get-Content -LiteralPath $browserPackageReceipt -Raw | ConvertFrom-Json
 Assert-Condition ($installedBrowserPackage.schemaVersion -eq 1) `

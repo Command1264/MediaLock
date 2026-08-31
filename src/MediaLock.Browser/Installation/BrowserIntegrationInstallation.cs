@@ -268,6 +268,7 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
                 string.Empty,
                 package.NativeMessagingManifestPath,
                 RegistryValueKind.String);
+            File.Delete(staleManifestPath);
         }
         catch
         {
