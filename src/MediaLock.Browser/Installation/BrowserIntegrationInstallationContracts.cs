@@ -140,6 +140,10 @@ public sealed record BrowserIntegrationPackageDescriptor
 
 public interface IBrowserIntegrationInstallation
 {
+    Task<BrowserIntegrationOwnershipState> InspectAsync(
+        BrowserIntegrationPackageDescriptor package,
+        CancellationToken cancellationToken);
+
     Task<BrowserIntegrationInstallationResult> ApplyAsync(
         BrowserIntegrationPackageDescriptor package,
         BrowserIntegrationInstallationIntent intent,

@@ -41,6 +41,47 @@ public sealed class BrowserIntegrationInstallation : IBrowserIntegrationInstalla
             throw new ArgumentNullException(nameof(recognizesPredecessor));
     }
 
+    public Task<BrowserIntegrationOwnershipState> InspectAsync(
+        BrowserIntegrationPackageDescriptor package,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!IsPackagePathSafe(package))
+        {
+            return Task.FromResult(BrowserIntegrationOwnershipState.OwnedDamaged);
+        }
+
+        var registryPath = $@"{registryRoot}\{NativeMessagingHostName}";
+        var registration = ReadRegistration(registryPath);
+        if (!registration.Exists)
+        {
+            return Task.FromResult(BrowserIntegrationOwnershipState.Absent);
+        }
+
+        if (!registration.HasExactValueShape)
+        {
+            return Task.FromResult(BrowserIntegrationOwnershipState.Foreign);
+        }
+
+        if (string.Equals(
+                registration.ManifestPath,
+                package.NativeMessagingManifestPath,
+                StringComparison.Ordinal))
+        {
+            return Task.FromResult(BrowserIntegrationOwnershipState.OwnedCurrent);
+        }
+
+        return Task.FromResult(TryResolveOwnedPackage(
+            registration.ManifestPath,
+            recognizesPredecessor,
+            cancellationToken,
+            out _)
+                ? BrowserIntegrationOwnershipState.OwnedStale
+                : BrowserIntegrationOwnershipState.Foreign);
+    }
+
     public Task<BrowserIntegrationInstallationResult> ApplyAsync(
         BrowserIntegrationPackageDescriptor package,
         BrowserIntegrationInstallationIntent intent,

@@ -87,6 +87,64 @@ public sealed class AppDiagnosticTests
     }
 
     [Theory]
+    [InlineData("--check-browser-integration")]
+    [InlineData("--CHECK-BROWSER-INTEGRATION")]
+    public void BrowserIntegrationPreflightCommandIsHandledBeforeDesktopStartup(string argument)
+    {
+        Assert.True(App.IsBrowserIntegrationPreflightCommand([argument]));
+        Assert.False(App.IsBrowserIntegrationPreflightCommand(["--startup"]));
+    }
+
+    [Fact]
+    public void BrowserIntegrationPreflightRootFollowsTheCommand()
+    {
+        var expectedRoot = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Media Lock"));
+
+        var found = App.TryGetBrowserIntegrationPreflightRoot(
+            ["--check-browser-integration", expectedRoot],
+            out var actualRoot);
+
+        Assert.True(found);
+        Assert.Equal(expectedRoot, actualRoot);
+    }
+
+    [Fact]
+    public void BrowserIntegrationPreflightRootRejectsAMissingValue()
+    {
+        var found = App.TryGetBrowserIntegrationPreflightRoot(
+            ["--check-browser-integration"],
+            out var actualRoot);
+
+        Assert.False(found);
+        Assert.Empty(actualRoot);
+    }
+
+    [Theory]
+    [InlineData(BrowserIntegrationOwnershipState.Absent, 0)]
+    [InlineData(BrowserIntegrationOwnershipState.OwnedCurrent, 0)]
+    [InlineData(BrowserIntegrationOwnershipState.OwnedStale, 0)]
+    [InlineData(BrowserIntegrationOwnershipState.Foreign, App.BrowserIntegrationConflictExitCode)]
+    [InlineData(BrowserIntegrationOwnershipState.OwnedDamaged, App.BrowserIntegrationDamagedExitCode)]
+    public async Task BrowserIntegrationPreflightReturnsStableNonMutatingResult(
+        BrowserIntegrationOwnershipState state,
+        int expectedExitCode)
+    {
+        var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+            Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+        var installation = new ResultBrowserIntegrationInstallation(state);
+
+        var exitCode = await App.RunBrowserIntegrationPreflightCommandAsync(
+            ["--check-browser-integration"],
+            installation,
+            package,
+            CancellationToken.None);
+
+        Assert.Equal(expectedExitCode, exitCode);
+        Assert.Equal(1, installation.InspectCallCount);
+        Assert.Equal(0, installation.ApplyCallCount);
+    }
+
+    [Theory]
     [InlineData(BrowserIntegrationOwnershipState.Foreign, App.BrowserIntegrationConflictExitCode)]
     [InlineData(BrowserIntegrationOwnershipState.OwnedDamaged, App.BrowserIntegrationDamagedExitCode)]
     [InlineData(BrowserIntegrationOwnershipState.Absent, App.BrowserIntegrationFailedExitCode)]
@@ -276,6 +334,12 @@ public sealed class AppDiagnosticTests
             return Task.FromException<BrowserIntegrationInstallationResult>(
                 new IOException("Browser Integration registration is unavailable."));
         }
+
+        public Task<BrowserIntegrationOwnershipState> InspectAsync(
+            BrowserIntegrationPackageDescriptor package,
+            CancellationToken cancellationToken) =>
+            Task.FromException<BrowserIntegrationOwnershipState>(
+                new IOException("Browser Integration inspection is unavailable."));
     }
 
     private sealed class ResultBrowserIntegrationInstallation(
@@ -283,13 +347,28 @@ public sealed class AppDiagnosticTests
         BrowserIntegrationInstallationAction action = BrowserIntegrationInstallationAction.Preserved) :
         IBrowserIntegrationInstallation
     {
+        public int ApplyCallCount { get; private set; }
+
+        public int InspectCallCount { get; private set; }
+
         public Task<BrowserIntegrationInstallationResult> ApplyAsync(
             BrowserIntegrationPackageDescriptor package,
             BrowserIntegrationInstallationIntent intent,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new BrowserIntegrationInstallationResult(
+            CancellationToken cancellationToken)
+        {
+            ApplyCallCount++;
+            return Task.FromResult(new BrowserIntegrationInstallationResult(
                 ownershipState,
                 action));
+        }
+
+        public Task<BrowserIntegrationOwnershipState> InspectAsync(
+            BrowserIntegrationPackageDescriptor package,
+            CancellationToken cancellationToken)
+        {
+            InspectCallCount++;
+            return Task.FromResult(ownershipState);
+        }
     }
 
     private sealed class CancelingBrowserIntegrationInstallation : IBrowserIntegrationInstallation
@@ -299,6 +378,11 @@ public sealed class AppDiagnosticTests
             BrowserIntegrationInstallationIntent intent,
             CancellationToken cancellationToken) =>
             Task.FromCanceled<BrowserIntegrationInstallationResult>(cancellationToken);
+
+        public Task<BrowserIntegrationOwnershipState> InspectAsync(
+            BrowserIntegrationPackageDescriptor package,
+            CancellationToken cancellationToken) =>
+            Task.FromCanceled<BrowserIntegrationOwnershipState>(cancellationToken);
     }
 
     private static async Task WriteValidHostConfigurationAsync(string browserRoot)

@@ -69,7 +69,8 @@ english.BrowserIntegrationFailed=Media Lock could not register Browser Integrati
 traditionalchinese.BrowserIntegrationFailed=Media Lock 無法註冊瀏覽器整合。請重試安裝程式。（ML-BR-015）
 
 [Files]
-Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; Flags: ignoreversion
+Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; \
+    Flags: ignoreversion noencryption
 Source: "{#BrowserPayloadPath}\*"; DestDir: "{app}\BrowserIntegration"; \
     Excludes: "browser-package.json"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#BrowserPayloadPath}\browser-package.json"; DestDir: "{app}\BrowserIntegration"; \
@@ -193,6 +194,7 @@ var
   InstalledPrereleaseNumber: Int64;
   InstalledVersion: String;
   UninstallKey: String;
+  BrowserIntegrationExitCode: Integer;
 begin
   Result := '';
   UninstallKey :=
@@ -245,5 +247,35 @@ begin
       'contains the older version {#AppVersion}. Install version ' +
       InstalledVersion + ' or a newer release instead; Media Lock will not ' +
       'overwrite a newer installation because doing so could damage its settings.';
+    exit;
+  end;
+
+  try
+    ExtractTemporaryFile('MediaLock.exe');
+    if not Exec(
+      ExpandConstant('{tmp}\MediaLock.exe'),
+      '--check-browser-integration ' + AddQuotes(ExpandConstant('{app}')),
+      ExpandConstant('{tmp}'),
+      SW_HIDE,
+      ewWaitUntilTerminated,
+      BrowserIntegrationExitCode) then
+    begin
+      Result := ExpandConstant('{cm:BrowserIntegrationStartFailed}');
+      exit;
+    end;
+  except
+    Result := ExpandConstant('{cm:BrowserIntegrationStartFailed}');
+    exit;
+  end;
+
+  case BrowserIntegrationExitCode of
+    0:
+      Log('Browser Integration preflight completed.');
+    13:
+      Result := ExpandConstant('{cm:BrowserIntegrationConflict}');
+    14:
+      Result := ExpandConstant('{cm:BrowserIntegrationDamaged}');
+  else
+    Result := ExpandConstant('{cm:BrowserIntegrationFailed}');
   end;
 end;

@@ -54,6 +54,35 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (IsBrowserIntegrationPreflightCommand(e.Args))
+        {
+            try
+            {
+                if (!TryGetBrowserIntegrationPreflightRoot(e.Args, out var preflightRoot))
+                {
+                    Shutdown(BrowserIntegrationFailedExitCode);
+                    return;
+                }
+
+                var package = BrowserIntegrationPackageDescriptor.FromPackageRoot(preflightRoot);
+                var exitCode = await RunBrowserIntegrationPreflightCommandAsync(
+                    e.Args,
+                    new BrowserIntegrationInstallation(),
+                    package,
+                    CancellationToken.None);
+                Shutdown(exitCode);
+            }
+            catch (Exception exception)
+            {
+                BoundedDiagnosticTrace.WriteFailure(
+                    "app.browser_integration_preflight",
+                    exception);
+                Shutdown(BrowserIntegrationFailedExitCode);
+            }
+
+            return;
+        }
+
         if (IsBrowserIntegrationInstallCommand(e.Args))
         {
             try
@@ -272,6 +301,63 @@ public partial class App : System.Windows.Application
 
     internal static bool IsBrowserIntegrationInstallCommand(IReadOnlyList<string> arguments) =>
         arguments.Contains("--install-browser-integration", StringComparer.OrdinalIgnoreCase);
+
+    internal static bool IsBrowserIntegrationPreflightCommand(IReadOnlyList<string> arguments) =>
+        arguments.Contains("--check-browser-integration", StringComparer.OrdinalIgnoreCase);
+
+    internal static bool TryGetBrowserIntegrationPreflightRoot(
+        IReadOnlyList<string> arguments,
+        out string installationRoot)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            if (!string.Equals(
+                    arguments[index],
+                    "--check-browser-integration",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (index + 1 < arguments.Count &&
+                !string.IsNullOrWhiteSpace(arguments[index + 1]))
+            {
+                installationRoot = arguments[index + 1];
+                return true;
+            }
+
+            break;
+        }
+
+        installationRoot = string.Empty;
+        return false;
+    }
+
+    internal static async Task<int> RunBrowserIntegrationPreflightCommandAsync(
+        IReadOnlyList<string> arguments,
+        IBrowserIntegrationInstallation installation,
+        BrowserIntegrationPackageDescriptor package,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(installation);
+        ArgumentNullException.ThrowIfNull(package);
+        if (!IsBrowserIntegrationPreflightCommand(arguments))
+        {
+            throw new ArgumentException(
+                "The Browser Integration preflight command was not supplied.",
+                nameof(arguments));
+        }
+
+        var ownershipState = await installation.InspectAsync(package, cancellationToken);
+        return ownershipState switch
+        {
+            BrowserIntegrationOwnershipState.Foreign => BrowserIntegrationConflictExitCode,
+            BrowserIntegrationOwnershipState.OwnedDamaged => BrowserIntegrationDamagedExitCode,
+            _ => 0,
+        };
+    }
 
     internal static async Task<int> RunBrowserIntegrationInstallCommandAsync(
         IReadOnlyList<string> arguments,

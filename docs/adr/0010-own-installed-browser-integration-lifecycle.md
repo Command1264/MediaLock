@@ -19,8 +19,9 @@ would make each caller learn the same fragile contract.
 ## Decision
 
 Place installed ownership behind one deep Browser Integration installation Module in `MediaLock.Browser`. Its Interface
-accepts an immutable package descriptor plus Ensure or Remove Owned intent and returns a structured ownership state and
-action. The Module owns stable installed paths, manifest contents, current-user Chrome-compatible registration,
+accepts an immutable package descriptor plus a non-mutating Inspect operation or Ensure／Remove Owned intent and
+returns a structured ownership state and action. The Module owns stable installed paths, manifest contents,
+current-user Chrome-compatible registration,
 ownership classification and lifecycle transitions. Callers do not read or write those resources directly.
 
 The production implementation uses the Windows registry and filesystem behind internal seams. Tests exercise the
@@ -36,6 +37,11 @@ Ensure is idempotent for an exact current owner. It may repair damaged owned sta
 installed owner only after the successor payload is ready. Ambiguous, development, portable and foreign registrations
 are preserved and reported as conflicts. Remove Owned deletes only a registry value and manifest whose complete
 identity still matches the exact installed package.
+
+Setup extracts the candidate executable to its temporary directory and calls Inspect during `PrepareToInstall`.
+Expected ownership failures therefore stop before installed files change and use the installer's normal localized
+failure surface. Setup calls Ensure again after the version-matched payload is copied but while Inno can still roll the
+file transaction back; this second check protects the boundary if ownership changes after Inspect.
 
 ## Alternatives considered
 

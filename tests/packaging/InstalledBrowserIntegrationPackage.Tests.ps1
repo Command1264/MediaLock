@@ -68,6 +68,13 @@ try {
     Assert-Condition ($installerScript -match
         'Source:\s*"\{#BrowserPayloadPath\}\\browser-package\.json"[\s\S]{0,300}AfterInstall:\s*InstallBrowserIntegration') `
         'Setup must register Browser Integration inside the rollback-capable Files transaction.'
+    Assert-Condition ($installerScript -match
+        'Source:\s*"\{#PayloadPath\}"[\s\S]{0,200}Flags:[^\r\n]*noencryption') `
+        'Setup must make the candidate executable available for pre-install Browser Integration checks.'
+    Assert-Condition ($installerScript -match
+        'PrepareToInstall[\s\S]+ExtractTemporaryFile\(''MediaLock\.exe''\)[\s\S]+' +
+        '--check-browser-integration[\s\S]+BrowserIntegrationConflict') `
+        'Setup must present known Native Messaging ownership conflicts before changing installed files.'
     Assert-Condition ($installerScript -notmatch
         'CurStepChanged[\s\S]+ssPostInstall[\s\S]+InstallBrowserIntegration') `
         'Setup must not defer Browser Integration registration past the rollback boundary.'

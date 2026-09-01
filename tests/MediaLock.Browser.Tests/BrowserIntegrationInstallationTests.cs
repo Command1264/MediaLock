@@ -10,6 +10,60 @@ namespace MediaLock.Browser.Tests;
 public sealed class BrowserIntegrationInstallationTests
 {
     [Fact]
+    public async Task InspectReportsAnAbsentRegistrationWithoutCreatingIt()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        try
+        {
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+                Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+
+            var state = await installation.InspectAsync(package, CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.Absent, state);
+            Assert.Null(Registry.CurrentUser.OpenSubKey(registrySubKey));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public async Task InspectReportsAForeignRegistrationWithoutChangingIt()
+    {
+        var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";
+        var hostSubKey = $"{registrySubKey}\\{BrowserIntegrationInstallation.NativeMessagingHostName}";
+        const string foreignManifest = @"C:\Foreign\native-host-manifest.json";
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(hostSubKey, writable: true))
+            {
+                key.SetValue(string.Empty, foreignManifest, RegistryValueKind.String);
+            }
+
+            IBrowserIntegrationInstallation installation = new BrowserIntegrationInstallation(
+                Registry.CurrentUser,
+                registrySubKey);
+            var package = BrowserIntegrationPackageDescriptor.FromInstallationRoot(
+                Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"MediaLock-{Guid.NewGuid():N}")));
+
+            var state = await installation.InspectAsync(package, CancellationToken.None);
+
+            Assert.Equal(BrowserIntegrationOwnershipState.Foreign, state);
+            using var preserved = Registry.CurrentUser.OpenSubKey(hostSubKey, writable: false);
+            Assert.Equal(foreignManifest, preserved?.GetValue(string.Empty));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registrySubKey, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
     public async Task EnsureCreatesOneCurrentRegistrationWhenPackageIsAbsent()
     {
         var registrySubKey = $"Software\\MediaLock.Tests\\{Guid.NewGuid():N}";

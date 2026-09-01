@@ -600,7 +600,8 @@ support codes; this is the Browser Integration subset of the broader Phase 17 pr
 
 Phase 19 places installed-package ownership behind one composition-time Interface rather than spreading registry and
 manifest logic across the installer, App startup and UI. One deep installation Module accepts an immutable package
-descriptor plus Ensure or Remove Owned intent, then returns a structured ownership result. It hides installed-versus-
+descriptor plus a non-mutating Inspect operation or Ensure／Remove Owned intent, then returns a structured ownership
+result. It hides installed-versus-
 portable qualification, canonical path checks, atomic manifest replacement, current-user registry access, exact owner
 comparison, repair／upgrade transitions and localized problem mapping.
 
@@ -619,7 +620,11 @@ root. Chromium starts the Host through the package-owned manifest; no user launc
 the installed-package descriptor and therefore cannot repair or remove that registration. Foreign, development and
 ambiguous registrations remain untouched. Core, Router and the Browser command Adapter receive no installer paths or
 ownership rules. The Setup artifact invokes the same Module through a non-UI command and fails with stable
-`ML-BR-013` through `ML-BR-015` evidence when composition is unsafe. Installed startup runs a cancellable, bounded
+`ML-BR-013` through `ML-BR-015` evidence when composition is unsafe. Before the file transaction begins, Setup
+temporarily extracts the candidate executable and invokes Inspect against the selected install root; a known conflict
+is therefore shown as a localized Preparing to Install failure instead of an internal script exception. Ensure still
+rechecks ownership inside the rollback-capable file transaction to close the inspect-to-write race. Installed startup
+runs a cancellable, bounded
 repair concurrently with GSMTC composition; portable startup does not claim registration ownership. See the
 [Phase 19 plan](phase-19/installed-browser-integration-plan.md).
 

@@ -730,6 +730,11 @@ The local package contract is `tests/packaging/InstalledBrowserIntegrationPackag
 transaction scripts additionally launch the installed Host with its production origin and require it to reach its
 bounded connection timeout without a machine-wide runtime. Setup consumes the composition command's stable process
 result; a nonzero registration result must fail visibly rather than leaving a successful-looking partial install.
+The package contract also requires a candidate-executable preflight from `PrepareToInstall`: Inspect must not mutate
+filesystem or registry state, known foreign ownership must return `ML-BR-013` before file copying starts, and the
+installer must use Inno's normal preparation failure presentation rather than exposing a Pascal Script
+`Internal error`. The registration command repeats ownership validation inside the rollback-capable Files transaction
+so a state change after preflight still cannot overwrite a foreign owner.
 Browser Host Relay tests independently hold one input read open while ending the opposite channel and require the
 session to return promptly in both directions. Malformed frames remain observable failures rather than being mistaken
 for a normal disconnect.
