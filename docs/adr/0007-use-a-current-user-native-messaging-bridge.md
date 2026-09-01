@@ -39,7 +39,7 @@ Capabilities in those snapshots are re-evaluated from the exact live Endpoint. A
 after initial binding updates the registry's command gate before publication, so stale identity cannot gain control.
 The Extension requests `alarms` only to recover optional Native Host availability when an already-authorized browser
 page precedes Media Lock startup. One serialized monitor revalidates the exact completed HTTPS document and retained
-site permission, uses capped 1／2／5／10／30-second backoff with a Manifest V3 alarm wake-up, and stops after connection
+site permission, uses capped 1／2／5-second backoff with a Manifest V3 alarm wake-up, and stops after connection
 or when no eligible trusted page remains. It never retries a media command, broadens host permission, auto-selects a
 replacement target or satisfies the predecessor's lock.
 

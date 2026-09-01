@@ -546,7 +546,7 @@ and timeline events recompute bounded Seek availability; the exact target regist
 publishing the corresponding neutral snapshot. Stale Page Binding／document／Endpoint observations cannot alter that
 gate. If a trusted completed page exists before the desktop process, a serialized Extension-owned availability
 monitor revalidates exact HTTPS permission and current document generation before rebinding. Its in-memory backoff is
-1／2／5／10 seconds and then at most once per 30 seconds, with `chrome.alarms` as the Manifest V3 wake-up fallback.
+1／2 seconds and then at most once per 5 seconds, with `chrome.alarms` as the Manifest V3 wake-up fallback.
 Success, permission loss or absence of eligible trusted pages cancels pending work; no media command is retried.
 
 This composition enables only exact Browser Session Lock at runtime. It emits no inferred GSMTC correlation, so Brave

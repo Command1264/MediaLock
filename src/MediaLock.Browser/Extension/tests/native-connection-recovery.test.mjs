@@ -43,6 +43,33 @@ test('failed recovery uses bounded backoff and an alarm wake-up until connection
   assert.ok(clearedTimers.length >= 1);
 });
 
+test('default recovery keeps a trusted page reconnectable within five seconds', async () => {
+  const scheduled = [];
+  const recovery = createNativeConnectionRecovery({
+    alarms: {
+      create() {},
+      async clear() { return true; },
+    },
+    attempt: async () => true,
+    reportFailure: assert.fail,
+    schedule(callback, delay) {
+      const handle = { callback, delay };
+      scheduled.push(handle);
+      return handle;
+    },
+    cancelSchedule() {},
+  });
+
+  recovery.request();
+  const observedDelays = [];
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const pending = scheduled.shift();
+    observedDelays.push(pending.delay);
+    await pending.callback();
+  }
+  assert.deepEqual(observedDelays, [1000, 2000, 5000, 5000, 5000, 5000]);
+});
+
 test('requests coalesce and connected cancels all pending recovery work', async () => {
   const scheduled = [];
   const alarmClears = [];
