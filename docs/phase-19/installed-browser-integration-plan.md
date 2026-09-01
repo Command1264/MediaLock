@@ -191,8 +191,8 @@ Extension identity and actual result.
    blocking Browser prompt.
 2. Manually load the bundled Extension directory in Chrome and Brave: the browser launches the bundled Host without
    a separate command, one authorized page appears and exact commands affect no competitor.
-3. Exit and restart Media Lock while the trusted page remains: within the five-second availability-probe bound, the
-   Extension reconnects to the installed Host and republishes exactly one target without page reload or media action.
+3. Exit and restart Media Lock while the trusted page remains: the Extension reconnects to the installed Host and
+   republishes exactly one target without page reload.
 4. Same-version repair and forward upgrade: registration moves only after the new payload is ready; no ghost target,
    duplicate Host or stale path remains.
 5. Foreign／development registration conflict: installation preserves it, GSMTC remains usable and the exact localized

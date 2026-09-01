@@ -540,13 +540,16 @@ captured target through the shared target catalog, so a supported Browser Toggle
 capability lookup. A minimal Native Host validates the fixed Extension launch origin and relays bounded frames over the
 fixed current-user-only named pipe to the running desktop process; it exposes no TCP／HTTP listener. See
 [ADR 0007](adr/0007-use-a-current-user-native-messaging-bridge.md).
+The process-scoped Host session ends as soon as either the browser stdio channel or desktop named-pipe channel ends.
+It cancels the opposite Relay but does not await a platform read that may ignore cancellation, preventing a stale Host
+from keeping the Extension connection and installed executable open after Media Lock exits.
 
 Generic Endpoint capabilities are live observations rather than bind-time constants. Metadata, duration, buffering
 and timeline events recompute bounded Seek availability; the exact target registry updates its command gate before
 publishing the corresponding neutral snapshot. Stale Page Binding／document／Endpoint observations cannot alter that
 gate. If a trusted completed page exists before the desktop process, a serialized Extension-owned availability
 monitor revalidates exact HTTPS permission and current document generation before rebinding. Its in-memory backoff is
-1／2 seconds and then at most once per 5 seconds, with `chrome.alarms` as the Manifest V3 wake-up fallback.
+1／2／5／10 seconds and then at most once per 30 seconds, with `chrome.alarms` as the Manifest V3 wake-up fallback.
 Success, permission loss or absence of eligible trusted pages cancels pending work; no media command is retried.
 
 This composition enables only exact Browser Session Lock at runtime. It emits no inferred GSMTC correlation, so Brave

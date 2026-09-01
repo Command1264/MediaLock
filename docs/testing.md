@@ -648,8 +648,8 @@ must never create a Browser target.
 Browser capability tests bind before media metadata is ready, then expose a finite seekable range and require the live
 presentation, exact registry command gate and WPF slider to become seekable without reauthorization. Production
 Service Worker tests also start with a completed exact-site page while the Native Host is unavailable, then require a
-later alarm wake-up to retry discovery without reload. Recovery requests coalesce, use 1／2／5-second capped backoff,
-survive an in-flight reconciliation race and stop after connection or when no eligible trusted page remains.
+later alarm wake-up to retry discovery without reload. Recovery requests coalesce, use capped backoff, survive an
+in-flight reconciliation race and stop after connection or when no eligible trusted page remains.
 Application tests lock and route an exact Browser target with a recording runtime repository and require zero
 post-lock saves; persistence tests independently reject Session Lock documents without a durable Locked Target before
 creating or replacing `state.json`.
@@ -730,6 +730,9 @@ The local package contract is `tests/packaging/InstalledBrowserIntegrationPackag
 transaction scripts additionally launch the installed Host with its production origin and require it to reach its
 bounded connection timeout without a machine-wide runtime. Setup consumes the composition command's stable process
 result; a nonzero registration result must fail visibly rather than leaving a successful-looking partial install.
+Browser Host Relay tests independently hold one input read open while ending the opposite channel and require the
+session to return promptly in both directions. Malformed frames remain observable failures rather than being mistaken
+for a normal disconnect.
 
 Every exact candidate repeats two independent compatibility lanes: no Extension installed retains the complete GSMTC
 suite without a blocking Browser prompt, while the manually enabled bundled Extension launches the installed Host and

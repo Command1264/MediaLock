@@ -1,5 +1,4 @@
 using System.IO.Pipes;
-using MediaLock.Browser;
 using MediaLock.BrowserHost;
 
 try
@@ -22,18 +21,12 @@ try
     using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
     await pipe.ConnectAsync(connectTimeout.Token);
 
-    using var lifetime = new CancellationTokenSource();
-    var browserToApp = RelayAsync(
+    await BrowserHostRelaySession.RunAsync(
         Console.OpenStandardInput(),
-        pipe,
-        lifetime.Token);
-    var appToBrowser = RelayAsync(
-        pipe,
         Console.OpenStandardOutput(),
-        lifetime.Token);
-    await Task.WhenAny(browserToApp, appToBrowser);
-    await lifetime.CancelAsync();
-    await Task.WhenAll(browserToApp, appToBrowser);
+        pipe,
+        pipe,
+        CancellationToken.None);
     return 0;
 }
 catch (OperationCanceledException)
@@ -45,16 +38,4 @@ catch (Exception exception)
     Console.Error.WriteLine(
         $"Media Lock Browser Host rejected the connection: {exception.GetType().Name}");
     return 1;
-}
-
-static async Task RelayAsync(
-    Stream input,
-    Stream output,
-    CancellationToken cancellationToken)
-{
-    while (!cancellationToken.IsCancellationRequested)
-    {
-        var payload = await BrowserNativeMessageFrame.ReadAsync(input, cancellationToken);
-        await BrowserNativeMessageFrame.WriteAsync(output, payload, cancellationToken);
-    }
 }

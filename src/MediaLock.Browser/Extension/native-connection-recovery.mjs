@@ -3,6 +3,8 @@ const DEFAULT_RETRY_DELAYS_MILLISECONDS = Object.freeze([
   1000,
   2000,
   5000,
+  10000,
+  30000,
 ]);
 const ALARM_DELAY_MINUTES = 0.5;
 

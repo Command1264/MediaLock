@@ -34,12 +34,15 @@ that document receives a new opaque target which is only a catalog candidate: it
 the predecessor's lock. Native port disconnect consumes Chromium's scoped `runtime.lastError`, resets connection
 state without disconnecting the already-closed port again and still reports an unavailable Host through the Popup
 authorization result.
+The Native Host treats either browser stdio EOF or desktop named-pipe EOF as the end of its process-scoped Relay
+session. It cancels the opposite direction and returns without awaiting a platform read that may ignore cancellation;
+this prevents a disconnected Host from retaining a false-live Extension port or locking its installed executable.
 
 Capabilities in those snapshots are re-evaluated from the exact live Endpoint. A finite seekable range that appears
 after initial binding updates the registry's command gate before publication, so stale identity cannot gain control.
 The Extension requests `alarms` only to recover optional Native Host availability when an already-authorized browser
 page precedes Media Lock startup. One serialized monitor revalidates the exact completed HTTPS document and retained
-site permission, uses capped 1／2／5-second backoff with a Manifest V3 alarm wake-up, and stops after connection
+site permission, uses capped 1／2／5／10／30-second backoff with a Manifest V3 alarm wake-up, and stops after connection
 or when no eligible trusted page remains. It never retries a media command, broadens host permission, auto-selects a
 replacement target or satisfies the predecessor's lock.
 
