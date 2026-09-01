@@ -1,0 +1,114 @@
+# Phase 19 installed Browser Integration candidate smoke
+
+This file is the durable source of truth for the exact Phase 19 candidate run. Chat history and agent memory are not
+acceptance evidence. Update this record after every manual row, defect discovery, candidate replacement or deliberate
+deferral.
+
+## Exact candidate
+
+- Version: `0.4.0-rc.1`
+- Source commit: `5e7b2cac9f1290c0e1ef7fcd5dbf23da48723f37`
+- Setup: `MediaLock-Setup-0.4.0-rc.1-win-x64.exe`
+- Setup SHA-256: `5db1f9a2e538a32e2abf6e8fa317ee3d6e13ffad4f78653f29e1382c75c43037`
+- ZIP SHA-256: `2a5564e4d2ebf5ce86d0a7ca918af4c99f4ccbd563676a659572ea46bd6232fc`
+- Source dirty at build: `false`
+- Inno Setup: `6.7.3`
+- Manual environment: Windows x64, Brave and Google Chrome, 2026-09-01 through 2026-09-02.
+
+Any source or installer change invalidates the remaining results for this candidate unless the affected rows are
+explicitly identified and repeated against a newly recorded hash.
+
+## Candidate preflight regressions
+
+Status: **3/3 passed** against the exact candidate.
+
+1. The language selector defaults to English and the selected language controls the remaining Setup wizard.
+2. The localized two-stage preflight progress surface appears, advances and redraws correctly.
+3. A controlled foreign Native Messaging registration produces the localized `ML-BR-013` preparation failure without
+   exposing `Internal error`, `Expression error` or `Runtime error` text.
+
+The preflight remains synchronous with Inno's preparation transaction, so the window cannot be dragged during the
+short check. This is an accepted candidate limitation, not an asynchronous implementation claim. Reconsider it if the
+check routinely exceeds two to three seconds.
+
+## Exact eight-row manual matrix
+
+Blank anomaly answers were explicitly defined to mean that no anomaly was observed. A shorthand `all yes` response is
+therefore recorded as all positive acceptance statements passing and the final anomaly statement being absent.
+
+| Row | Acceptance lane | Status | Actual evidence |
+| --- | --- | --- | --- |
+| 1 | Fresh per-user install with no Extension | **Pass** | English was the selector default; the selected Traditional Chinese Setup completed without UAC or `ML-BR-013`; one tray/main-window instance started without an Extension prompt; no Browser target appeared; distinct YouTube Music and Big Buck Bunny GSMTC Sessions were listed; locking YouTube Music routed one Pause and one Play while Big Buck Bunny remained unaffected. |
+| 2 | Bundled Extension in Chrome and Brave | **Pass** | Both browsers loaded the installed Extension with ID `kggfkkiifnclhhmibdglkbdfbacakemn`; first exact-site permission completed without a second Extension click; one Chrome and one Brave Browser target appeared; commands affected only the selected page. The original Chrome test page did not publish a Windows GSMTC Session and was also absent from Windows media controls. A normal Chrome YouTube Session was therefore used to prove that the Chrome Browser target and Chrome GSMTC Session share one Google Chrome group while Brave remains a separate group. |
+| 3 | App exit/restart with trusted Brave page retained | **Fail — fix and repeat** | The Brave Browser target eventually republished once without page reload, but required approximately 30 seconds rather than the five-second acceptance bound. The installed app was also not discoverable through Start Menu search or the visible Windows installed-apps surface, so the tester launched the executable by path. Remaining routing/isolation observations must be completed, then this row must be repeated after a fix. |
+| 4 | Same-version repair and forward upgrade | Not run | — |
+| 5 | Foreign/development registration conflict | Not run | The exact-candidate `ML-BR-013` preflight regression passed, but the complete matrix row is still independent and has not run. |
+| 6 | Uninstall with owned registration | Not run | Must additionally verify that a Traditional Chinese installation produces a Traditional Chinese uninstaller. |
+| 7 | Uninstall with replacement foreign registration | Not run | — |
+| 8 | Reinstall after clean uninstall | Not run | — |
+
+Current result: **2/8 passed, row 3 failed and awaits correction, rows 4-8 not run**. Phase 19 is not accepted and
+must not be merged or described as complete.
+
+## Candidate defect and decision ledger
+
+These entries are local durable records. “Pending” does not authorize implementation beyond the current approved task.
+
+### Must resolve or explicitly disposition before Phase 19 acceptance
+
+1. **P19-CAND-001 — installed discovery is missing in the tested Windows UI.** The user could not find Media Lock in
+   Start Menu search or the visible installed-apps list after the exact-candidate install. The registry entry existed
+   during an agent-side inspection, so diagnosis must distinguish shortcut creation, Windows indexing and installed-app
+   visibility rather than assuming the registration was absent. This violates the existing Phase 12 product contract
+   if reproduced.
+2. **P19-CAND-002 — Browser target republish exceeds the reconnect bound.** With Brave and its authorized page left
+   open, restarting Media Lock republished the target only after roughly 30 seconds. Expected: within five seconds,
+   exactly once, without page interaction.
+3. **P19-CAND-003 — installing or repairing while Chromium is open can encounter a locked Host file.** An earlier
+   candidate displayed Inno `DeleteFile` error code 5 for `MediaLock.BrowserHost.exe` while Brave or Chrome was open;
+   closing the browsers allowed installation to continue. Row 4 must test the exact candidate with browsers open.
+   Longer-term installation should avoid requiring browser shutdown while preserving file and registration ownership.
+4. **P19-CAND-004 — uninstaller language must follow the language selected by Setup.** An older installed candidate's
+   uninstaller appeared in English after a Traditional Chinese workflow. The intended contract is to use the Setup
+   language persisted by Inno, not the Media Lock application-language setting. Verify the exact candidate in row 6
+   before deciding whether code changes are required.
+
+### Observed external compatibility, not presently a Media Lock defect
+
+1. The supplied Big Buck Bunny page did not cause Google Chrome to publish a GSMTC Session, and Windows media controls
+   likewise showed none. A Chrome YouTube page did publish one and Media Lock grouped it correctly. This is recorded as
+   a site／Chromium／Windows Media Session compatibility variation; Media Lock cannot list a Session Windows does not
+   publish.
+
+### Deliberately deferred product and UX work
+
+1. **Browser Integration presentation modes.** After the eight Phase 19 rows finish, add a Browser Integration master
+   toggle. When off, show the legacy flat GSMTC cards and do not discover Browser targets. When on, expose a choice
+   between the simplified grouped browser presentation and the traditional GSMTC presentation with authorized browser
+   pages shown separately. Hide the presentation choice while Browser Integration is off.
+2. **Bounded media-source layout.** The authorized-browser area must not squeeze GSMTC Sessions out of view. Recalculate
+   minimum window width/height, keep a useful minimum GSMTC viewport, keep bottom controls fixed and use bounded scroll
+   regions across scaling and both supported languages.
+3. **Scroll affordance.** Apply one consistent smooth scroll/transition language to the relevant media-source scroll
+   surfaces (and Settings only if consistency requires it), while respecting reduced-motion preferences.
+4. **Single-selection invariant across expanded groups.** Selecting an item in another expanded browser/source group
+   has intermittently left two rows visually selected. Diagnose and test this separately from the Phase 19 lifecycle
+   matrix so already accepted routing rows are not needlessly repeated.
+5. **Friendlier Extension distribution.** Investigate an installation path that does not require Developer mode and a
+   manually loaded unpacked Extension. Store publication, enterprise policy and silent installation remain outside
+   Phase 19 and require a separate distribution/security decision.
+6. **Seamless upgrades with browsers open.** Beyond the row-4 correctness fix, research a humane upgrade design that
+   leaves Brave, Chrome and other Chromium browsers running while replacing package files safely.
+
+## Resolved exact-candidate changes retained for regression
+
+- Foreign/development Native Messaging ownership is inspected before file copying and reported as localized
+  `ML-BR-013`; ownership is checked again inside the rollback-capable install transaction.
+- The installer selector defaults to English, does not reuse a prior selection and switches the remaining wizard to
+  the selected English or Traditional Chinese language.
+- Slow preparation displays localized progress rather than an apparently frozen wizard.
+- Native Host ownership is bundled with Media Lock; the user never separately starts the Host.
+- Browser reconnect/relay, duplicate-target replacement, Browser/Windows grouping, atomic current-media artwork,
+  playback-state controls, Seek and rate-aware timeline behavior remain regression obligations even when their
+  implementation was completed in an earlier phase or commit.
+

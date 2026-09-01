@@ -3,7 +3,8 @@
 Issue: [#74](https://github.com/Command1264/MediaLock/issues/74)
 
 Status: implemented on the Phase 19 task branch; automated verification and the exact eight-row candidate matrix are
-required before merge.
+required before merge. The active exact-candidate results and follow-up ledger are recorded in the
+[Phase 19 candidate smoke](installed-browser-integration-smoke.md).
 
 Version line: `0.4.0`; candidate evidence begins with `0.4.0-rc.1`.
 
