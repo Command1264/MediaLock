@@ -43,12 +43,12 @@ therefore recorded as all positive acceptance statements passing and the final a
 | 3 | App exit/restart with trusted Brave page retained | **Fail — fix and repeat** | The Brave Browser target eventually republished once without page reload, but required approximately 30 seconds rather than the five-second acceptance bound. The installed app was also not discoverable through Start Menu search or the visible Windows installed-apps surface, so the tester launched the executable by path. Once republished, exactly one Brave target remained, the closed Chrome target did not return, Router reached `Locked`, one Pause and one Play affected only Brave Big Buck Bunny, and YouTube Music remained unaffected. No reauthorization request, extra Host launch, duplicate／ghost target, Extension error, warning or crash was observed. |
 | 4 | Same-version repair and forward upgrade | **In progress** | Same-version repair completed while Brave remained open; only Media Lock needed to close. No `DeleteFile` code 5, retry／skip page, UAC, `ML-BR-013` or install error appeared. Existing Extension/site permission survived; one Browser target republished within two to three seconds; Router returned to `Locked`; one Pause and one Play affected only Brave Big Buck Bunny while YouTube Music remained unaffected. No stale path, duplicate Host／target, Extension error, warning or crash was observed. Forward upgrade has not run. |
 | 5 | Foreign/development registration conflict | Not run | The exact-candidate `ML-BR-013` preflight regression passed, but the complete matrix row is still independent and has not run. |
-| 6 | Uninstall with owned registration | Not run | Must additionally verify that a Traditional Chinese installation produces a Traditional Chinese uninstaller. |
+| 6 | Uninstall with owned registration | **Fail — fix and repeat** | The uninstaller remained Traditional Chinese, required no UAC, completed visibly, removed the app process, preserved browser-owned Extension/site permission state and sent no media command. It did not complete package cleanup while Brave remained open: `MediaLock.BrowserHost.exe`, the package manifest, exact Native Messaging registry value, Start Menu shortcut and uninstall entry remained. The main EXE and installed Extension directory were removed. No uninstaller/Host process or pending reboot deletion remained after completion. |
 | 7 | Uninstall with replacement foreign registration | Not run | — |
 | 8 | Reinstall after clean uninstall | Not run | — |
 
-Current result: **2/8 passed, row 3 failed and awaits correction, rows 4-8 not run**. Phase 19 is not accepted and
-must not be merged or described as complete.
+Current result: **2/8 passed; rows 3 and 6 failed and await correction; row 4 is in progress; rows 5, 7 and 8 have not
+run**. Phase 19 is not accepted and must not be merged or described as complete.
 
 ## Candidate defect and decision ledger
 
@@ -72,8 +72,15 @@ These entries are local durable records. “Pending” does not authorize implem
    Longer-term installation should avoid requiring browser shutdown while preserving file and registration ownership.
 4. **P19-CAND-004 — uninstaller language must follow the language selected by Setup.** An older installed candidate's
    uninstaller appeared in English after a Traditional Chinese workflow. The intended contract is to use the Setup
-   language persisted by Inno, not the Media Lock application-language setting. Verify the exact candidate in row 6
-   before deciding whether code changes are required.
+   language persisted by Inno, not the Media Lock application-language setting. The exact candidate passed this
+   language check in row 6; retain it as a regression requirement rather than an open implementation defect.
+5. **P19-CAND-005 — uninstall with an active Chromium Host leaves an inconsistent partial installation.** With Brave
+   and the unpacked Extension open, the Traditional Chinese uninstaller visibly completed but left the package-owned
+   `MediaLock.BrowserHost.exe`, `native-host-manifest.json`, exact Native Messaging registry value, Start Menu shortcut
+   and uninstall entry. It removed `MediaLock.exe` and the installed Extension directory. No uninstaller／Host process
+   remained and Windows had no pending Media Lock file rename, so this was not delayed cleanup. Uninstall must either
+   release／retire the active Host safely or fail visibly without claiming success; it may not leave a registered Host
+   pointing into a partially removed package.
 
 ### Observed external compatibility, not presently a Media Lock defect
 
