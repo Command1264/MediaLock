@@ -738,6 +738,10 @@ so a state change after preflight still cannot overwrite a foreign owner.
 The multilingual Setup selector must use English as its neutral default and must not inherit the previous installed
 language. After confirmation, every remaining wizard and failure surface uses the selected English or Traditional
 Chinese resources; Inno's native selector does not redraw its own prompt while its dropdown is open.
+The potentially slow preflight must show a localized two-stage output progress page before extracting the candidate
+executable, advance before the Native Messaging inspection, and restore the previous wizard page from a `finally`
+block on every success or failure path. The operation remains synchronous with Inno's preparation transaction;
+background threads must not mutate Wizard state or race installation startup.
 Browser Host Relay tests independently hold one input read open while ending the opposite channel and require the
 session to return promptly in both directions. Malformed frames remain observable failures rather than being mistaken
 for a normal disconnect.

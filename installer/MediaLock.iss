@@ -69,6 +69,14 @@ english.BrowserIntegrationDamaged=The installed Browser Integration payload is i
 traditionalchinese.BrowserIntegrationDamaged=已安裝的瀏覽器整合內容不完整或已損毀。請下載新的安裝程式後重試。（ML-BR-014）
 english.BrowserIntegrationFailed=Media Lock could not register Browser Integration. Retry the installer. (ML-BR-015)
 traditionalchinese.BrowserIntegrationFailed=Media Lock 無法註冊瀏覽器整合。請重試安裝程式。（ML-BR-015）
+english.BrowserIntegrationCheckingCaption=Checking Browser Integration
+traditionalchinese.BrowserIntegrationCheckingCaption=正在檢查瀏覽器整合
+english.BrowserIntegrationCheckingDescription=Setup is checking whether Browser Integration can be installed safely.
+traditionalchinese.BrowserIntegrationCheckingDescription=安裝程式正在確認是否能安全安裝瀏覽器整合。
+english.BrowserIntegrationPreparingCheck=Preparing the Browser Integration check...
+traditionalchinese.BrowserIntegrationPreparingCheck=正在準備瀏覽器整合檢查...
+english.BrowserIntegrationCheckingRegistration=Checking the Native Messaging registration...
+traditionalchinese.BrowserIntegrationCheckingRegistration=正在檢查 Native Messaging 註冊...
 
 [Files]
 Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; \
@@ -90,6 +98,16 @@ Filename: "{app}\MediaLock.exe"; Parameters: "--uninstall-cleanup"; \
     Flags: runhidden skipifdoesntexist; RunOnceId: "MediaLockStartupCleanup"
 
 [Code]
+var
+  BrowserIntegrationProgressPage: TOutputProgressWizardPage;
+
+procedure InitializeWizard;
+begin
+  BrowserIntegrationProgressPage := CreateOutputProgressPage(
+    ExpandConstant('{cm:BrowserIntegrationCheckingCaption}'),
+    ExpandConstant('{cm:BrowserIntegrationCheckingDescription}'));
+end;
+
 procedure InstallBrowserIntegration;
 var
   ExitCode: Integer;
@@ -252,32 +270,46 @@ begin
     exit;
   end;
 
+  BrowserIntegrationProgressPage.SetText(
+    ExpandConstant('{cm:BrowserIntegrationPreparingCheck}'),
+    '');
+  BrowserIntegrationProgressPage.SetProgress(0, 2);
+  BrowserIntegrationProgressPage.Show;
   try
-    ExtractTemporaryFile('MediaLock.exe');
-    if not Exec(
-      ExpandConstant('{tmp}\MediaLock.exe'),
-      '--check-browser-integration ' + AddQuotes(ExpandConstant('{app}')),
-      ExpandConstant('{tmp}'),
-      SW_HIDE,
-      ewWaitUntilTerminated,
-      BrowserIntegrationExitCode) then
-    begin
+    try
+      ExtractTemporaryFile('MediaLock.exe');
+      BrowserIntegrationProgressPage.SetText(
+        ExpandConstant('{cm:BrowserIntegrationCheckingRegistration}'),
+        '');
+      BrowserIntegrationProgressPage.SetProgress(1, 2);
+      if not Exec(
+        ExpandConstant('{tmp}\MediaLock.exe'),
+        '--check-browser-integration ' + AddQuotes(ExpandConstant('{app}')),
+        ExpandConstant('{tmp}'),
+        SW_HIDE,
+        ewWaitUntilTerminated,
+        BrowserIntegrationExitCode) then
+      begin
+        Result := ExpandConstant('{cm:BrowserIntegrationStartFailed}');
+      end
+      else
+      begin
+        case BrowserIntegrationExitCode of
+          0:
+            Log('Browser Integration preflight completed.');
+          13:
+            Result := ExpandConstant('{cm:BrowserIntegrationConflict}');
+          14:
+            Result := ExpandConstant('{cm:BrowserIntegrationDamaged}');
+        else
+          Result := ExpandConstant('{cm:BrowserIntegrationFailed}');
+        end;
+      end;
+      BrowserIntegrationProgressPage.SetProgress(2, 2);
+    except
       Result := ExpandConstant('{cm:BrowserIntegrationStartFailed}');
-      exit;
     end;
-  except
-    Result := ExpandConstant('{cm:BrowserIntegrationStartFailed}');
-    exit;
-  end;
-
-  case BrowserIntegrationExitCode of
-    0:
-      Log('Browser Integration preflight completed.');
-    13:
-      Result := ExpandConstant('{cm:BrowserIntegrationConflict}');
-    14:
-      Result := ExpandConstant('{cm:BrowserIntegrationDamaged}');
-  else
-    Result := ExpandConstant('{cm:BrowserIntegrationFailed}');
+  finally
+    BrowserIntegrationProgressPage.Hide;
   end;
 end;

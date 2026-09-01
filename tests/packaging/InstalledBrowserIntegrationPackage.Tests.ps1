@@ -85,6 +85,16 @@ try {
         'PrepareToInstall[\s\S]+ExtractTemporaryFile\(''MediaLock\.exe''\)[\s\S]+' +
         '--check-browser-integration[\s\S]+BrowserIntegrationConflict') `
         'Setup must present known Native Messaging ownership conflicts before changing installed files.'
+    Assert-Condition ($installerScript -match
+        'CreateOutputProgressPage\([\s\S]+BrowserIntegrationCheckingCaption[\s\S]+' +
+        'BrowserIntegrationCheckingDescription') `
+        'Setup must create a localized progress page for Browser Integration preflight.'
+    Assert-Condition ($installerScript -match
+        'BrowserIntegrationProgressPage\.Show[\s\S]+ExtractTemporaryFile' +
+        '[\s\S]+BrowserIntegrationProgressPage\.SetProgress\(1, 2\)' +
+        '[\s\S]+--check-browser-integration[\s\S]+finally[\s\S]+' +
+        'BrowserIntegrationProgressPage\.Hide') `
+        'Setup must show bounded preflight progress and always restore the wizard page.'
     Assert-Condition ($installerScript -notmatch
         'CurStepChanged[\s\S]+ssPostInstall[\s\S]+InstallBrowserIntegration') `
         'Setup must not defer Browser Integration registration past the rollback boundary.'
