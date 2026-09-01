@@ -735,6 +735,9 @@ filesystem or registry state, known foreign ownership must return `ML-BR-013` be
 installer must use Inno's normal preparation failure presentation rather than exposing a Pascal Script
 `Internal error`. The registration command repeats ownership validation inside the rollback-capable Files transaction
 so a state change after preflight still cannot overwrite a foreign owner.
+The multilingual Setup selector must use English as its neutral default and must not inherit the previous installed
+language. After confirmation, every remaining wizard and failure surface uses the selected English or Traditional
+Chinese resources; Inno's native selector does not redraw its own prompt while its dropdown is open.
 Browser Host Relay tests independently hold one input read open while ending the opposite channel and require the
 session to return promptly in both directions. Malformed frames remain observable failures rather than being mistaken
 for a normal disconnect.

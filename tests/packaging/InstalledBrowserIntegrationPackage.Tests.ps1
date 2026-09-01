@@ -56,6 +56,16 @@ try {
     Assert-Condition ($installerScript -notmatch
         'Name:\s*"traditionalchinese";\s*MessagesFile:\s*"compiler:Default\.isl"') `
         'Setup must not advertise Traditional Chinese while displaying the English wizard.'
+    Assert-Condition ($installerScript -match
+        '(?m)^LanguageDetectionMethod=none\s*$') `
+        'Setup language selection must default to the first listed language instead of the Windows UI language.'
+    Assert-Condition ($installerScript -match
+        '(?m)^UsePreviousLanguage=no\s*$') `
+        'Setup language selection must not silently reuse the previous installation language.'
+    Assert-Condition ($installerScript -match
+        '(?s)\[Languages\]\s*Name:\s*"english";[^\r\n]*\r?\n' +
+        'Name:\s*"traditionalchinese";') `
+        'English must remain the first and therefore default Setup language.'
     Assert-Condition ($traditionalChineseLanguage -match
         '(?m)^LanguageName=繁體中文\s*$') `
         'The vendored translation must identify itself as Traditional Chinese.'
