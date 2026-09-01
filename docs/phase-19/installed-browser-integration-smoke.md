@@ -41,7 +41,7 @@ therefore recorded as all positive acceptance statements passing and the final a
 | 1 | Fresh per-user install with no Extension | **Pass** | English was the selector default; the selected Traditional Chinese Setup completed without UAC or `ML-BR-013`; one tray/main-window instance started without an Extension prompt; no Browser target appeared; distinct YouTube Music and Big Buck Bunny GSMTC Sessions were listed; locking YouTube Music routed one Pause and one Play while Big Buck Bunny remained unaffected. |
 | 2 | Bundled Extension in Chrome and Brave | **Pass** | Both browsers loaded the installed Extension with ID `kggfkkiifnclhhmibdglkbdfbacakemn`; first exact-site permission completed without a second Extension click; one Chrome and one Brave Browser target appeared; commands affected only the selected page. The original Chrome test page did not publish a Windows GSMTC Session and was also absent from Windows media controls. A normal Chrome YouTube Session was therefore used to prove that the Chrome Browser target and Chrome GSMTC Session share one Google Chrome group while Brave remains a separate group. |
 | 3 | App exit/restart with trusted Brave page retained | **Fail — fix and repeat** | The Brave Browser target eventually republished once without page reload, but required approximately 30 seconds rather than the five-second acceptance bound. The installed app was also not discoverable through Start Menu search or the visible Windows installed-apps surface, so the tester launched the executable by path. Once republished, exactly one Brave target remained, the closed Chrome target did not return, Router reached `Locked`, one Pause and one Play affected only Brave Big Buck Bunny, and YouTube Music remained unaffected. No reauthorization request, extra Host launch, duplicate／ghost target, Extension error, warning or crash was observed. |
-| 4 | Same-version repair and forward upgrade | Not run | — |
+| 4 | Same-version repair and forward upgrade | **In progress** | Same-version repair completed while Brave remained open; only Media Lock needed to close. No `DeleteFile` code 5, retry／skip page, UAC, `ML-BR-013` or install error appeared. Existing Extension/site permission survived; one Browser target republished within two to three seconds; Router returned to `Locked`; one Pause and one Play affected only Brave Big Buck Bunny while YouTube Music remained unaffected. No stale path, duplicate Host／target, Extension error, warning or crash was observed. Forward upgrade has not run. |
 | 5 | Foreign/development registration conflict | Not run | The exact-candidate `ML-BR-013` preflight regression passed, but the complete matrix row is still independent and has not run. |
 | 6 | Uninstall with owned registration | Not run | Must additionally verify that a Traditional Chinese installation produces a Traditional Chinese uninstaller. |
 | 7 | Uninstall with replacement foreign registration | Not run | — |
@@ -57,10 +57,12 @@ These entries are local durable records. “Pending” does not authorize implem
 ### Must resolve or explicitly disposition before Phase 19 acceptance
 
 1. **P19-CAND-001 — installed discovery is missing in the tested Windows UI.** The user could not find Media Lock in
-   Start Menu search or the visible installed-apps list after the exact-candidate install. The registry entry existed
-   during an agent-side inspection, so diagnosis must distinguish shortcut creation, Windows indexing and installed-app
-   visibility rather than assuming the registration was absent. This violates the existing Phase 12 product contract
-   if reproduced.
+   Start Menu search or the visible installed-apps list after either fresh install or same-version repair. Read-only
+   inspection proved that `Programs\Media Lock\Media Lock.lnk` exists, targets the installed `MediaLock.exe`, and that
+   the target exists; the complete HKCU Inno uninstall entry also exists with version `0.4.0-rc.1`. Nevertheless,
+   `Get-StartApps` returned no Media Lock entry and the user-facing Windows surfaces remained empty. Diagnose Shell
+   indexing／registration visibility rather than assuming the installer omitted both records. This violates the
+   existing Phase 12 discovery contract if the UI cannot expose the valid package metadata.
 2. **P19-CAND-002 — Browser target republish exceeds the reconnect bound.** With Brave and its authorized page left
    open, restarting Media Lock republished the target only after roughly 30 seconds. Expected: within five seconds,
    exactly once, without page interaction.
