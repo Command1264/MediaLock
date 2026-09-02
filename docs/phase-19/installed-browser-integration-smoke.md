@@ -4,7 +4,9 @@ This file is the durable source of truth for the exact Phase 19 candidate run. C
 acceptance evidence. Update this record after every manual row, defect discovery, candidate replacement or deliberate
 deferral.
 
-## Exact candidate
+## Candidate history
+
+### Rejected candidate used for the recorded 2/8 results
 
 - Version: `0.4.0-rc.1`
 - Source commit: `5e7b2cac9f1290c0e1ef7fcd5dbf23da48723f37`
@@ -14,6 +16,21 @@ deferral.
 - Source dirty at build: `false`
 - Inno Setup: `6.7.3`
 - Manual environment: Windows x64, Brave and Google Chrome, 2026-09-01 through 2026-09-02.
+
+### Successor candidate awaiting affected-row retest
+
+- Version: `0.4.0-rc.1`
+- Source commit: `cf14e8083d50d75a34821076437aeed89537a054`
+- Setup: `artifacts/lifecycle-hardening-cf14e80/MediaLock-Setup-0.4.0-rc.1-win-x64.exe`
+- Setup SHA-256: `d7f6b45851a91b703023fdba62469fc07e984cbc05ab3e89ac4779894a25e77b`
+- ZIP SHA-256: `7d3e86b17b567e7d725b5e8f18b5b92d5c0d678d6c3d662143e646f53d3fd5be`
+- Source dirty at build: `false`
+- Inno Setup: `6.7.3`
+- Automated gates before manual use: .NET `603/603`, Extension `76/76`, Release build with zero warnings/errors,
+  formatting, package contract, PowerShell parse and artifact identity all passed.
+
+The successor has not inherited any manual result. Rows 1, 3, 4, 6 and 8 are the affected retest set; row 2's
+accepted grouping/command-isolation evidence remains historical evidence unless a new regression appears.
 
 Any source or installer change invalidates the remaining results for this candidate unless the affected rows are
 explicitly identified and repeated against a newly recorded hash.
