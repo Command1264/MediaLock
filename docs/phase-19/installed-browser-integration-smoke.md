@@ -82,6 +82,21 @@ These entries are local durable records. “Pending” does not authorize implem
    release／retire the active Host safely or fail visibly without claiming success; it may not leave a registered Host
    pointing into a partially removed package.
 
+### Successor-source remediation awaiting a new candidate
+
+- **P19-CAND-001:** the installer now creates one direct `{userprograms}\Media Lock.lnk` instead of nesting it in a
+  program group. The Sandbox lane additionally requires `Get-StartApps` to expose exactly one `Media Lock` entry within
+  ten seconds. Installed-apps registry and visible Settings behavior remain exact-candidate checks.
+- **P19-CAND-002:** the Extension's default Native Host retry sequence is capped at `1 s`, `2 s`, then `5 s`; it never
+  escalates to the previously observed 10／30-second waits. A deterministic default-policy test is GREEN.
+- **P19-CAND-003／005:** Restart Manager now targets only `MediaLock.exe` and the exact package Host. Uninstall runs
+  owned cleanup at the first uninstall transition, checks its exit code before file deletion, preserves explained
+  foreign／damaged registrations, and aborts on execution／unknown failure instead of reporting partial success. The
+  Sandbox lane now keeps both app and Host running during uninstall.
+
+These changes have passed Extension and package-contract tests but do not change the failed candidate results above.
+They require a new source commit, artifact hashes and affected-row retest before any defect is closed.
+
 ### Observed external compatibility, not presently a Media Lock defect
 
 1. The supplied Big Buck Bunny page did not cause Google Chrome to publish a GSMTC Session, and Windows media controls

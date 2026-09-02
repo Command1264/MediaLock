@@ -63,6 +63,12 @@ try {
         '(?m)^UsePreviousLanguage=no\s*$') `
         'Setup language selection must not silently reuse the previous installation language.'
     Assert-Condition ($installerScript -match
+        '(?m)^CloseApplicationsFilter=MediaLock\.exe,MediaLock\.BrowserHost\.exe\s*$') `
+        'Setup and Uninstall must ask Restart Manager to release only Media Lock and its package-owned Browser Host.'
+    Assert-Condition ($installerScript -match
+        'Name:\s*"\{userprograms\}\\Media Lock";\s*Filename:\s*"\{app\}\\MediaLock\.exe"') `
+        'Setup must create one directly discoverable current-user Start Menu shortcut.'
+    Assert-Condition ($installerScript -match
         '(?s)\[Languages\]\s*Name:\s*"english";[^\r\n]*\r?\n' +
         'Name:\s*"traditionalchinese";') `
         'English must remain the first and therefore default Setup language.'
@@ -98,6 +104,16 @@ try {
     Assert-Condition ($installerScript -notmatch
         'CurStepChanged[\s\S]+ssPostInstall[\s\S]+InstallBrowserIntegration') `
         'Setup must not defer Browser Integration registration past the rollback boundary.'
+    Assert-Condition ($installerScript -notmatch '(?m)^\[UninstallRun\]\s*$') `
+        'Uninstall must not ignore a nonzero cleanup process result through an UninstallRun entry.'
+    Assert-Condition ($installerScript -match
+        'CurUninstallStepChanged[\s\S]+usUninstall[\s\S]+--uninstall-cleanup' +
+        '[\s\S]+ewWaitUntilTerminated[\s\S]+BrowserIntegrationUninstallFailed') `
+        'Uninstall must run owned cleanup before file deletion and stop visibly when cleanup fails.'
+    Assert-Condition ($installerScript -match
+        'case ExitCode of[\s\S]+13:[\s\S]+BrowserIntegrationUninstallForeignPreserved' +
+        '[\s\S]+14:[\s\S]+BrowserIntegrationUninstallDamagedPreserved') `
+        'Uninstall must preserve and explain foreign or damaged registrations without blocking package removal.'
     Assert-Condition ($manifest.browserIntegration.extensionId -eq `
         'kggfkkiifnclhhmibdglkbdfbacakemn') `
         'The artifact must retain the pinned production Extension ID.'

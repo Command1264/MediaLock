@@ -644,7 +644,12 @@ portable copy. Shutdown cancels and joins this monitor before disposing Applicat
 An installer-only `--uninstall-cleanup` command is handled before single-instance, GSMTC, tray or input initialization.
 It delegates to the Windows startup adapter, which removes the current-user Run value only when its complete quoted
 command matches the executing installed path. Missing or portable-owned values are preserved. The command produces no
-desktop UI and reports cleanup failure through its process exit code for the uninstaller.
+desktop UI and reports cleanup failure through its process exit code for the uninstaller. Inno invokes this command
+from the first `usUninstall` transition and evaluates the result before deleting files: exact owned cleanup proceeds,
+foreign or damaged registration is preserved with one localized explanation, and an execution or unknown failure
+aborts uninstall instead of presenting a successful partial removal. Restart Manager is limited to `MediaLock.exe`
+and the exact package-owned `MediaLock.BrowserHost.exe`, allowing an active Host to release its executable without
+requiring the Chromium browser itself to close.
 
 ## 11. Publication
 

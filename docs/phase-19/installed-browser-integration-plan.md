@@ -193,13 +193,14 @@ Extension identity and actual result.
 2. Manually load the bundled Extension directory in Chrome and Brave: the browser launches the bundled Host without
    a separate command, one authorized page appears and exact commands affect no competitor.
 3. Exit and restart Media Lock while the trusted page remains: the Extension reconnects to the installed Host and
-   republishes exactly one target without page reload.
+   republishes exactly one target within five seconds without page reload.
 4. Same-version repair and forward upgrade: registration moves only after the new payload is ready; no ghost target,
    duplicate Host or stale path remains.
 5. Foreign／development registration conflict: installation preserves it, GSMTC remains usable and the exact localized
    problem explains the safe remediation.
-6. Uninstall with an owned registration: program and Browser Integration files plus the exact registry value disappear;
-   user data and browser permission state follow their documented owners.
+6. Uninstall with an owned registration while Chromium and its Host are active: Media Lock and the exact Host close
+   without closing Chromium; program and Browser Integration files plus the exact registry value disappear; user data
+   and browser permission state follow their documented owners.
 7. Uninstall with a replaced foreign registration: the foreign value remains byte-for-byte unchanged.
 8. Reinstall after clean uninstall: registration and direct Session Lock work without repository files, Codex or a
    separately started Native Host.

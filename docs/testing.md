@@ -744,7 +744,12 @@ block on every success or failure path. The operation remains synchronous with I
 background threads must not mutate Wizard state or race installation startup.
 Browser Host Relay tests independently hold one input read open while ending the opposite channel and require the
 session to return promptly in both directions. Malformed frames remain observable failures rather than being mistaken
-for a normal disconnect.
+for a normal disconnect. Extension recovery tests require the default retry sequence to remain capped at five seconds,
+including after repeated desktop absence; the 30-second Chromium alarm is only a suspended-worker wake-up fallback.
+The Windows Sandbox install lane requires one Shell-indexed current-user Start app, then holds both the installed app
+and exact Browser Host open during uninstall. Uninstall must close only those package processes, remove every owned
+file／registration and preserve user data. Its replacement-foreign lane must still remove the package while preserving
+the foreign value byte-for-byte.
 
 Every exact candidate repeats two independent compatibility lanes: no Extension installed retains the complete GSMTC
 suite without a blocking Browser prompt, while the manually enabled bundled Extension launches the installed Host and

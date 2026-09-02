@@ -44,7 +44,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern dynamic
 CloseApplications=yes
-CloseApplicationsFilter=MediaLock.exe
+CloseApplicationsFilter=MediaLock.exe,MediaLock.BrowserHost.exe
 RestartApplications=no
 Uninstallable=yes
 UninstallDisplayName=Media Lock
@@ -77,6 +77,12 @@ english.BrowserIntegrationPreparingCheck=Preparing the Browser Integration check
 traditionalchinese.BrowserIntegrationPreparingCheck=正在準備瀏覽器整合檢查...
 english.BrowserIntegrationCheckingRegistration=Checking the Native Messaging registration...
 traditionalchinese.BrowserIntegrationCheckingRegistration=正在檢查 Native Messaging 註冊...
+english.BrowserIntegrationUninstallFailed=Media Lock could not safely remove its Browser Integration registration. No additional program files were removed. Close Media Lock and retry uninstall. (ML-BR-015)
+traditionalchinese.BrowserIntegrationUninstallFailed=Media Lock 無法安全移除其瀏覽器整合註冊。尚未繼續移除其他程式檔案。請關閉 Media Lock 後重試解除安裝。（ML-BR-015）
+english.BrowserIntegrationUninstallForeignPreserved=The Native Messaging registration now belongs to another copy and was preserved. Media Lock will continue uninstalling. (ML-BR-013)
+traditionalchinese.BrowserIntegrationUninstallForeignPreserved=Native Messaging 註冊目前屬於另一個副本，因此已予以保留。Media Lock 將繼續解除安裝。（ML-BR-013）
+english.BrowserIntegrationUninstallDamagedPreserved=Media Lock could not prove ownership of the damaged Native Messaging registration, so it was preserved. Media Lock will continue uninstalling. (ML-BR-014)
+traditionalchinese.BrowserIntegrationUninstallDamagedPreserved=Media Lock 無法確認受損 Native Messaging 註冊的所有權，因此已予以保留。Media Lock 將繼續解除安裝。（ML-BR-014）
 
 [Files]
 Source: "{#PayloadPath}"; DestDir: "{app}"; DestName: "MediaLock.exe"; \
@@ -87,19 +93,16 @@ Source: "{#BrowserPayloadPath}\browser-package.json"; DestDir: "{app}\BrowserInt
     Flags: ignoreversion; AfterInstall: InstallBrowserIntegration
 
 [Icons]
-Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
 
 [Run]
 Filename: "{app}\MediaLock.exe"; Description: "{cm:LaunchProgram,Media Lock}"; \
     Flags: nowait postinstall skipifsilent
 
-[UninstallRun]
-Filename: "{app}\MediaLock.exe"; Parameters: "--uninstall-cleanup"; \
-    Flags: runhidden skipifdoesntexist; RunOnceId: "MediaLockStartupCleanup"
-
 [Code]
 var
   BrowserIntegrationProgressPage: TOutputProgressWizardPage;
+  BrowserIntegrationUninstallCleanupCompleted: Boolean;
 
 procedure InitializeWizard;
 begin
@@ -133,6 +136,63 @@ begin
   else
     RaiseException(ExpandConstant('{cm:BrowserIntegrationFailed}'));
   end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ExitCode: Integer;
+begin
+  if (CurUninstallStep <> usUninstall) or
+     BrowserIntegrationUninstallCleanupCompleted then
+  begin
+    exit;
+  end;
+
+  if not Exec(
+    ExpandConstant('{app}\MediaLock.exe'),
+    '--uninstall-cleanup',
+    ExpandConstant('{app}'),
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ExitCode) then
+  begin
+    MsgBox(
+      ExpandConstant('{cm:BrowserIntegrationUninstallFailed}'),
+      mbError,
+      MB_OK);
+    Abort;
+  end;
+
+  case ExitCode of
+    0:
+      Log('Browser Integration uninstall cleanup completed.');
+    13:
+      begin
+        Log('Foreign Browser Integration registration was preserved.');
+        MsgBox(
+          ExpandConstant('{cm:BrowserIntegrationUninstallForeignPreserved}'),
+          mbInformation,
+          MB_OK);
+      end;
+    14:
+      begin
+        Log('Damaged Browser Integration registration was preserved.');
+        MsgBox(
+          ExpandConstant('{cm:BrowserIntegrationUninstallDamagedPreserved}'),
+          mbInformation,
+          MB_OK);
+      end;
+  else
+    begin
+      MsgBox(
+        ExpandConstant('{cm:BrowserIntegrationUninstallFailed}'),
+        mbError,
+        MB_OK);
+      Abort;
+    end;
+  end;
+
+  BrowserIntegrationUninstallCleanupCompleted := True;
 end;
 
 function TryParseReleaseVersion(

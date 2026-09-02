@@ -77,7 +77,7 @@ $installRoot = Join-Path $env:LOCALAPPDATA 'Programs\MediaLock'
 $installedExe = Join-Path $installRoot 'MediaLock.exe'
 $shortcut = Join-Path `
     $env:APPDATA `
-    'Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk'
+    'Microsoft\Windows\Start Menu\Programs\Media Lock.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $userDataRoot = Join-Path $env:LOCALAPPDATA 'MediaLock'
 $retainedMarker = Join-Path $userDataRoot 'upgrade-smoke-retained.txt'

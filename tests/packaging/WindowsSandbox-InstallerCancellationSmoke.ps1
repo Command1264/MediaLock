@@ -94,7 +94,7 @@ if ($Mode -eq 'Prepare') {
             -InstalledExe $installedExe `
             -ShortcutPath (Join-Path `
                 $env:APPDATA `
-                'Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk') `
+                'Microsoft\Windows\Start Menu\Programs\Media Lock.lnk') `
             -RunKey $runKey `
             -SettingsPath $settingsPath `
             -StatePath $statePath `
@@ -123,7 +123,7 @@ $entries = @(Get-MediaLockUninstallEntries)
 $startupProperty = (Get-ItemProperty -Path $runKey).PSObject.Properties['MediaLock']
 $shortcut = Join-Path `
     $env:APPDATA `
-    'Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk'
+    'Microsoft\Windows\Start Menu\Programs\Media Lock.lnk'
 $postCancellationSnapshot = Get-MediaLockInstalledStateSnapshot `
     -InstalledExe $installedExe `
     -ShortcutPath $shortcut `

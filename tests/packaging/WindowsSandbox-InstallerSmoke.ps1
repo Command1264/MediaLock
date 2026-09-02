@@ -112,7 +112,7 @@ $nativeHostKey =
 $uninstaller = Join-Path $installRoot 'unins000.exe'
 $shortcut = Join-Path `
     $env:APPDATA `
-    'Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk'
+    'Microsoft\Windows\Start Menu\Programs\Media Lock.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $userDataRoot = Join-Path $env:LOCALAPPDATA 'MediaLock'
 $retainedMarker = Join-Path $userDataRoot 'installer-smoke-retained.txt'
@@ -145,6 +145,17 @@ Assert-Condition (Test-Path -LiteralPath $extensionRoot -PathType Container) `
     'Installed Extension directory was not found.'
 Assert-Condition (Test-Path -LiteralPath $shortcut -PathType Leaf) `
     'Current-user Start Menu shortcut was not found.'
+$startAppDeadline = [DateTime]::UtcNow.AddSeconds(10)
+do {
+    $startApps = @(Get-StartApps | Where-Object { $_.Name -eq 'Media Lock' })
+    if ($startApps.Count -eq 1) {
+        break
+    }
+
+    Start-Sleep -Milliseconds 500
+} while ([DateTime]::UtcNow -lt $startAppDeadline)
+Assert-Condition ($startApps.Count -eq 1) `
+    'Windows did not index exactly one Media Lock Start app within ten seconds.'
 Assert-Condition ($null -ne $installedEntry) 'Installed apps entry was not found.'
 Assert-Condition ($installedEntry.DisplayVersion -eq $manifest.version) `
     'Installed apps version does not match the manifest.'
@@ -225,7 +236,42 @@ New-Item -ItemType Directory -Path $userDataRoot -Force | Out-Null
 Set-Content -LiteralPath $retainedMarker -Value 'retain' -Encoding ascii -NoNewline
 $installedStartupValue = '"{0}" --startup' -f $installedExe
 Set-ItemProperty -Path $runKey -Name 'MediaLock' -Value $installedStartupValue
-Invoke-Uninstaller -Path $uninstaller
+$installedAppProcess = Start-Process -FilePath $installedExe -PassThru
+$activeHostProcess = $null
+try {
+    Start-Sleep -Seconds 2
+    $activeHostStartInfo = [Diagnostics.ProcessStartInfo]::new()
+    $activeHostStartInfo.FileName = $browserHost
+    $activeHostStartInfo.Arguments =
+        'chrome-extension://kggfkkiifnclhhmibdglkbdfbacakemn/'
+    $activeHostStartInfo.UseShellExecute = $false
+    $activeHostStartInfo.CreateNoWindow = $true
+    $activeHostStartInfo.RedirectStandardInput = $true
+    $activeHostStartInfo.RedirectStandardOutput = $true
+    $activeHostStartInfo.RedirectStandardError = $true
+    $activeHostProcess = [Diagnostics.Process]::Start($activeHostStartInfo)
+    Start-Sleep -Seconds 2
+    Assert-Condition (-not $activeHostProcess.HasExited) `
+        'Installed Browser Host did not remain connected for the active-host uninstall test.'
+
+    Invoke-Uninstaller -Path $uninstaller
+    Assert-Condition ($installedAppProcess.HasExited -or $installedAppProcess.WaitForExit(10000)) `
+        'Uninstall did not close the installed Media Lock process.'
+    Assert-Condition ($activeHostProcess.HasExited -or $activeHostProcess.WaitForExit(10000)) `
+        'Uninstall did not close the exact package-owned Browser Host process.'
+}
+finally {
+    foreach ($process in @($activeHostProcess, $installedAppProcess)) {
+        if ($null -ne $process) {
+            if (-not $process.HasExited) {
+                $process.Kill()
+                $process.WaitForExit()
+            }
+
+            $process.Dispose()
+        }
+    }
+}
 Assert-Condition (-not (Test-Path -LiteralPath $installedExe)) `
     'Installed executable remained after uninstall.'
 Assert-Condition (-not (Test-Path -LiteralPath $browserRoot)) `

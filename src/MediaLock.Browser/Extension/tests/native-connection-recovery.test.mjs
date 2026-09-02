@@ -122,3 +122,33 @@ test('a failed availability probe is reported before the bounded retry', async (
   assert.equal(scheduled.length, 1);
   assert.equal(scheduled[0].delay, 1000);
 });
+
+test('default recovery never waits more than five seconds between attempts', async () => {
+  const scheduled = [];
+  const attempts = [true, true, true, true, true, false];
+  const recovery = createNativeConnectionRecovery({
+    alarms: {
+      create() {},
+      async clear() { return true; },
+    },
+    attempt: async () => attempts.shift(),
+    reportFailure: assert.fail,
+    schedule(callback, delay) {
+      const handle = { callback, delay };
+      scheduled.push(handle);
+      return handle;
+    },
+    cancelSchedule() {},
+  });
+
+  await recovery.start();
+  const observedDelays = [];
+  while (scheduled.length > 0) {
+    const next = scheduled.shift();
+    observedDelays.push(next.delay);
+    await next.callback();
+  }
+
+  assert.deepEqual(observedDelays, [1000, 2000, 5000, 5000, 5000]);
+  assert.deepEqual(attempts, []);
+});
