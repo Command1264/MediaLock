@@ -72,6 +72,9 @@ try {
         'Name:\s*"\{userprograms\}\\Media Lock";\s*Filename:\s*"\{app\}\\MediaLock\.exe"') `
         'Setup must not move the published shortcut and strand the Windows app resolver cache.'
     Assert-Condition ($installerScript -match
+        '(?s)\[InstallDelete\].*Type:\s*files;\s*Name:\s*"\{userprograms\}\\Media Lock\.lnk"') `
+        'Setup must remove the rejected candidate shortcut before restoring the published identity.'
+    Assert-Condition ($installerScript -match
         '(?s)\[Languages\]\s*Name:\s*"english";[^\r\n]*\r?\n' +
         'Name:\s*"traditionalchinese";') `
         'English must remain the first and therefore default Setup language.'

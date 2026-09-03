@@ -92,6 +92,9 @@ Source: "{#BrowserPayloadPath}\*"; DestDir: "{app}\BrowserIntegration"; \
 Source: "{#BrowserPayloadPath}\browser-package.json"; DestDir: "{app}\BrowserIntegration"; \
     Flags: ignoreversion; AfterInstall: InstallBrowserIntegration
 
+[InstallDelete]
+Type: files; Name: "{userprograms}\Media Lock.lnk"
+
 [Icons]
 Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
 
