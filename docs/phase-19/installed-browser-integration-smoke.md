@@ -66,6 +66,16 @@ ACL as sufficient causes. Do not add those speculative changes. Visible Start/Se
 host now requires one sign-out or Windows restart followed by a read-only check; the installer must not terminate
 Explorer or State Repository to conceal a development-machine cache artifact.
 
+The full Windows restart did not restore this host's resolver. After sign-in, the direct rejected-candidate shortcut
+remained absent, the grouped shortcut and one complete uninstall entry remained present, but `Get-StartApps` and
+`shell:AppsFolder` still returned zero Media Lock entries. Launching the installed grouped `.lnk` directly started
+exactly one process from the expected installed path, proving that the shortcut and target are functional. Computer
+Use could not supply visible UI evidence after the restart because its Windows app inventory was empty and the
+required Sky RPC reported `Trusted RPC service is not configured`; no fallback UI automation was used. Visible
+Start/Search and Settings installed-apps checks therefore remain explicit human observations rather than inferred
+passes. Treat this as a host-profile resolver issue unless another clean or ordinary-user environment reproduces it;
+the exact `78e6959` clean Sandbox already passed the automated discovery boundary.
+
 ## Successor interactive retest, 2026-09-03
 
 This is partial evidence for source `cf14e80`, not a replacement for the historical eight-row matrix below.
@@ -177,8 +187,9 @@ These entries are local durable records. “Pending” does not authorize implem
   in a program group. Diagnosis later proved that change moved the published 0.3 shortcut identity and did not solve the
   repeatedly repaired host. Successor `78e6959` restores `{group}\Media Lock`, deletes the rejected direct shortcut
   during migration, and keeps the Sandbox requirement that `Get-StartApps` expose exactly one `Media Lock` entry within
-  ten seconds. Two clean Sandbox installs passed discovery. Visible host Search and Settings behavior remain pending a
-  sign-out or Windows restart because the current resolver cache did not rebuild after Start/Search host restart.
+  ten seconds. Two clean Sandbox installs passed discovery. The repeatedly repaired host still failed the resolver
+  check after a full Windows restart even though the grouped shortcut launched the installed app successfully. Visible
+  host Search and Settings behavior remain pending explicit human observation and must not be inferred.
 - **P19-CAND-002:** the Extension's default Native Host retry sequence is capped at `1 s`, `2 s`, then `5 s`; it never
   escalates to the previously observed 10／30-second waits. A deterministic default-policy test is GREEN.
 - **P19-CAND-003／005:** Restart Manager now targets only `MediaLock.exe` and the exact package Host. Uninstall runs
