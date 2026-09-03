@@ -83,6 +83,15 @@ showed a loading label). These visible observations corroborate the host discove
 row 1 of 8 remain failed, not accepted. The shortcut migration works as a file-layout change but has not fixed the
 reported user-visible problem. Do not request another reinstall or restart on the same unverified cache hypothesis.
 
+The subsequent read-only identity/path comparison excluded three further explanations. The diagnostic PowerShell,
+Explorer, SearchHost, SystemSettings and installed MediaLock processes all belonged to the same current-user SID and
+interactive Session 1. The resolved Programs Known Folder and User Shell Folders registry values matched the grouped
+shortcut location; its target existed at the expected installed path. Opening HKEY_USERS directly for that same SID in
+both Registry32 and Registry64 returned the complete Media Lock uninstall entry with version `0.4.0-rc.1` and no
+SystemComponent hiding value. `Get-StartApps` still returned zero. No permissions, policies, caches or installation
+state were changed during this comparison. A different account, redirected Programs folder or wrong registry view is
+not supported by this evidence; the next diagnostic boundary is actual Shell/Settings enumeration and access results.
+
 ## Successor interactive retest, 2026-09-03
 
 This is partial evidence for source `cf14e80`, not a replacement for the historical eight-row matrix below.
