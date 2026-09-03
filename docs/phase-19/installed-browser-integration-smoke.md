@@ -92,6 +92,14 @@ SystemComponent hiding value. `Get-StartApps` still returned zero. No permission
 state were changed during this comparison. A different account, redirected Programs folder or wrong registry view is
 not supported by this evidence; the next diagnostic boundary is actual Shell/Settings enumeration and access results.
 
+Trace preflight found no Procmon executable on PATH or in the checked common tool/download directories, no running
+Procmon process and no PROCMON service registration. WPR was available but no capture was started. Since the latest
+boot, the checked Shell-Core Operational (218 events) and AppModel-Runtime Admin (167 events) channels contained no
+Media Lock or installer-GUID matches and no warning/error events; StartLayoutPopulation contained no post-boot events.
+These logs do not identify a cause. A bounded Process Monitor capture requires separate approval for downloading the
+Microsoft tool, elevation/driver loading and local diagnostic collection. No tool installation, driver loading,
+capture or log upload was performed during this preflight.
+
 ## Successor interactive retest, 2026-09-03
 
 This is partial evidence for source `cf14e80`, not a replacement for the historical eight-row matrix below.
