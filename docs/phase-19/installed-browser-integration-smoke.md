@@ -19,6 +19,9 @@ deferral.
 
 ### Successor candidate awaiting affected-row retest
 
+This `cf14e80` artifact is retained only as prior diagnostic evidence and is superseded for future retest by the
+`78e6959` shortcut-identity successor below.
+
 - Version: `0.4.0-rc.1`
 - Source commit: `cf14e8083d50d75a34821076437aeed89537a054`
 - Setup: `artifacts/lifecycle-hardening-cf14e80/MediaLock-Setup-0.4.0-rc.1-win-x64.exe`
@@ -34,6 +37,34 @@ accepted grouping/command-isolation evidence remains historical evidence unless 
 
 Any source or installer change invalidates the remaining results for this candidate unless the affected rows are
 explicitly identified and repeated against a newly recorded hash.
+
+### Shortcut-identity successor awaiting post-sign-in discovery retest
+
+- Version: `0.4.0-rc.1`
+- Source commit: `78e6959a408f6dfd5cc0c163deeb6785871f91c8`
+- Setup: `artifacts/shortcut-migration-78e6959/MediaLock-Setup-0.4.0-rc.1-win-x64.exe`
+- Setup SHA-256: `28534507a4f18d5a873f2e3fa59ba45b8cc073a0e4f71afaf2d433b2fda6e164`
+- Source dirty at build: `false`
+- Relevant automated gates: installed-package contract GREEN after two RED/GREEN slices; four affected Sandbox scripts
+  parse with zero errors; clean publication and manifest/hash identity passed.
+
+This successor restores the published 0.3 `{group}\Media Lock` Start shortcut identity and explicitly removes the
+direct `{userprograms}\Media Lock.lnk` created only by the rejected Phase 19 candidate. A same-version host repair
+returned exit code 0, removed the direct shortcut, retained exactly one grouped shortcut and one uninstall entry, and
+restarted Media Lock successfully.
+
+Two clean Windows Sandbox runs — one for source `cf14e80` and one for this exact `78e6959` successor — both progressed
+past the shortcut, `Get-StartApps` and installed-apps assertions. Each later failed at the independent active-process
+uninstall assertion (`Uninstall did not close the installed Media Lock process`, line 258). Fresh-install discovery is
+therefore reproducibly GREEN in a clean environment, while P19-CAND-005 remains open.
+
+The repeatedly repaired host still returned zero entries from `Get-StartApps` and `shell:AppsFolder` after the
+migration. Restarting only `StartMenuExperienceHost` and `SearchHost` did not rebuild that resolver state. Temporary
+A/B probes also ruled out a missing shortcut AUMID, the generic SDK Win32 manifest identity, App Paths registration,
+shortcut root versus group placement in isolation, Shell association notification and the extra inherited AppContainer
+ACL as sufficient causes. Do not add those speculative changes. Visible Start/Search and Settings acceptance for this
+host now requires one sign-out or Windows restart followed by a read-only check; the installer must not terminate
+Explorer or State Repository to conceal a development-machine cache artifact.
 
 ## Successor interactive retest, 2026-09-03
 
@@ -142,9 +173,12 @@ These entries are local durable records. “Pending” does not authorize implem
 
 ### Successor-source remediation awaiting a new candidate
 
-- **P19-CAND-001:** the installer now creates one direct `{userprograms}\Media Lock.lnk` instead of nesting it in a
-  program group. The Sandbox lane additionally requires `Get-StartApps` to expose exactly one `Media Lock` entry within
-  ten seconds. Installed-apps registry and visible Settings behavior remain exact-candidate checks.
+- **P19-CAND-001:** the original remediation created one direct `{userprograms}\Media Lock.lnk` instead of nesting it
+  in a program group. Diagnosis later proved that change moved the published 0.3 shortcut identity and did not solve the
+  repeatedly repaired host. Successor `78e6959` restores `{group}\Media Lock`, deletes the rejected direct shortcut
+  during migration, and keeps the Sandbox requirement that `Get-StartApps` expose exactly one `Media Lock` entry within
+  ten seconds. Two clean Sandbox installs passed discovery. Visible host Search and Settings behavior remain pending a
+  sign-out or Windows restart because the current resolver cache did not rebuild after Start/Search host restart.
 - **P19-CAND-002:** the Extension's default Native Host retry sequence is capped at `1 s`, `2 s`, then `5 s`; it never
   escalates to the previously observed 10／30-second waits. A deterministic default-policy test is GREEN.
 - **P19-CAND-003／005:** Restart Manager now targets only `MediaLock.exe` and the exact package Host. Uninstall runs
