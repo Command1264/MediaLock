@@ -71,9 +71,10 @@ No complete successor row has passed yet; the current lane is row 1 of 8.
   The installed EXE exists and exposes Media Lock product/version metadata; the shortcut target and working directory
   are valid. Direct placement under the current-user `Programs` directory, a blank shortcut icon location and lack of
   an explicit shortcut AUMID are not sufficient explanations by themselves because discoverable comparison shortcuts
-  share those properties. Visible Start/Search automation could not target the transient Start surface, but both
-  independent launcher enumerations reproduce the user's exact missing-app symptom. P19-CAND-001 remains a candidate
-  blocker; no other successor row is accepted from this run.
+  share those properties. `winget list --exact --name "Media Lock" --disable-interactivity` also found no installed
+  package despite the complete HKCU entry. Visible Start/Search automation could not target the transient Start
+  surface, but the independent launcher/package enumerations reproduce both of the user's missing-app symptoms.
+  P19-CAND-001 remains a candidate blocker; no other successor row is accepted from this run.
 
 ## Historical candidate preflight regressions
 
