@@ -35,9 +35,49 @@ accepted grouping/command-isolation evidence remains historical evidence unless 
 Any source or installer change invalidates the remaining results for this candidate unless the affected rows are
 explicitly identified and repeated against a newly recorded hash.
 
-## Candidate preflight regressions
+## Successor interactive retest, 2026-09-03
 
-Status: **3/3 passed** against the exact candidate.
+This is partial evidence for source `cf14e80`, not a replacement for the historical eight-row matrix below.
+No complete successor row has passed yet; the current lane is row 1 of 8.
+
+- Recomputed Setup SHA-256 matched `d7f6b45851a91b703023fdba62469fc07e984cbc05ab3e89ac4779894a25e77b`.
+- With explicit user approval, Computer Use installed to the existing per-user package path. The language dialog
+  was English; selecting Traditional Chinese produced localized destination, ready, extraction and completion
+  pages. No UAC, `ML-BR-013` or installation-error dialog was encountered. The installed main window opened.
+- A direct `Programs\Media Lock.lnk` and complete HKCU uninstall entry were created. Two `Get-StartApps` checks
+  still returned no matching entry. P19-CAND-001 therefore remains open. Visible Start/Search and Windows Settings
+  installed-apps acceptance were not completed; an attempted Settings launch exposed no targetable window.
+- The agent selected and locked YouTube Music GSMTC `gsmtc-3`; the screenshot showed the locked state. One Play
+  changed its UI state to playing, and one Pause changed it back to paused, with the same target retained.
+  Chrome Big Buck Bunny continued advancing (approximately 0:11 to 0:46) across those operations. These are
+  point-in-time observations, not continuous event-count proof or a complete no-Extension baseline.
+- Existing browser Extension presence/health was not verified, so row 1's no-Extension prerequisite and rows 2/3
+  must not be inferred from the successful GSMTC commands.
+- Browser Use could inspect/control the direct HTTPS test-video tab, but refused to claim `chrome://extensions/`.
+  Computer Use then stopped the turn because it could not confidently determine the browser URL. No further input
+  was sent after that stop. The user requested Browser Use URL/content and Computer Use window cross-checks for
+  subsequent work; neither tool's evidence overrides the other's safety stop.
+- At that interruption Media Lock remained open, YouTube Music was paused and the test video was playing.
+  No successor repair, upgrade, conflict, uninstall or reinstall row has been executed.
+- On 2026-09-04 Browser Use again identified the foreground test tab as the exact Archive.org HTTPS video. Computer
+  Use independently returned a Chrome window title containing that same URL, but its browser-window capture still
+  stopped because it could not independently establish the URL with sufficient confidence. Subsequent automation
+  therefore assigns browser URLs/content exclusively to Browser Use and Media Lock/installer windows exclusively to
+  Computer Use; evidence is correlated by media identity and state rather than cross-controlling Chrome.
+- The successor row-1 discovery check is **failed**. Three consecutive runs of the agent-runnable check each found the
+  direct shortcut and one complete HKCU uninstall entry but zero `Get-StartApps` entries. `shell:AppsFolder` likewise
+  returned zero matching items, and Computer Use application discovery returned no Media Lock app while separately
+  returning its running `MediaLock.exe` window. A Shell association-change notification did not change the result.
+  The installed EXE exists and exposes Media Lock product/version metadata; the shortcut target and working directory
+  are valid. Direct placement under the current-user `Programs` directory, a blank shortcut icon location and lack of
+  an explicit shortcut AUMID are not sufficient explanations by themselves because discoverable comparison shortcuts
+  share those properties. Visible Start/Search automation could not target the transient Start surface, but both
+  independent launcher enumerations reproduce the user's exact missing-app symptom. P19-CAND-001 remains a candidate
+  blocker; no other successor row is accepted from this run.
+
+## Historical candidate preflight regressions
+
+Status: **3/3 passed** against the rejected candidate; successor preflight acceptance is not inferred.
 
 1. The language selector defaults to English and the selected language controls the remaining Setup wizard.
 2. The localized two-stage preflight progress surface appears, advances and redraws correctly.
