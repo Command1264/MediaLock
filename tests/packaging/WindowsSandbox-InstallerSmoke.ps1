@@ -112,7 +112,7 @@ $nativeHostKey =
 $uninstaller = Join-Path $installRoot 'unins000.exe'
 $shortcut = Join-Path `
     $env:APPDATA `
-    'Microsoft\Windows\Start Menu\Programs\Media Lock.lnk'
+    'Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $userDataRoot = Join-Path $env:LOCALAPPDATA 'MediaLock'
 $retainedMarker = Join-Path $userDataRoot 'installer-smoke-retained.txt'

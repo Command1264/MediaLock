@@ -66,8 +66,11 @@ try {
         '(?m)^CloseApplicationsFilter=MediaLock\.exe,MediaLock\.BrowserHost\.exe\s*$') `
         'Setup and Uninstall must ask Restart Manager to release only Media Lock and its package-owned Browser Host.'
     Assert-Condition ($installerScript -match
+        'Name:\s*"\{group\}\\Media Lock";\s*Filename:\s*"\{app\}\\MediaLock\.exe"') `
+        'Setup must preserve the published current-user Start Menu shortcut identity.'
+    Assert-Condition ($installerScript -notmatch
         'Name:\s*"\{userprograms\}\\Media Lock";\s*Filename:\s*"\{app\}\\MediaLock\.exe"') `
-        'Setup must create one directly discoverable current-user Start Menu shortcut.'
+        'Setup must not move the published shortcut and strand the Windows app resolver cache.'
     Assert-Condition ($installerScript -match
         '(?s)\[Languages\]\s*Name:\s*"english";[^\r\n]*\r?\n' +
         'Name:\s*"traditionalchinese";') `

@@ -93,7 +93,7 @@ Source: "{#BrowserPayloadPath}\browser-package.json"; DestDir: "{app}\BrowserInt
     Flags: ignoreversion; AfterInstall: InstallBrowserIntegration
 
 [Icons]
-Name: "{userprograms}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
+Name: "{group}\Media Lock"; Filename: "{app}\MediaLock.exe"; WorkingDir: "{app}"
 
 [Run]
 Filename: "{app}\MediaLock.exe"; Description: "{cm:LaunchProgram,Media Lock}"; \
