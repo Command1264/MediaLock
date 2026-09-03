@@ -100,6 +100,13 @@ These logs do not identify a cause. A bounded Process Monitor capture requires s
 Microsoft tool, elevation/driver loading and local diagnostic collection. No tool installation, driver loading,
 capture or log upload was performed during this preflight.
 
+After explicit approval, Process Monitor 4.1 was downloaded from Microsoft's Sysinternals distribution into
+`%LocalAppData%\MediaLock-Diagnostics\Procmon`; Procmon64.exe had a Valid Microsoft Corporation signature. Two
+RunAs launch attempts with `/NoConnect` failed with a path-not-found error, including one with the verified tool
+directory explicitly selected as working directory. No Procmon process was running afterward and no capture started.
+A `Process Monitor - Paused.lnk` shortcut with `/NoConnect` was created in that directory for a user-side launch
+comparison. Its launch outcome is pending; do not infer an elevation or path-isolation root cause from this error alone.
+
 ## Successor interactive retest, 2026-09-03
 
 This is partial evidence for source `cf14e80`, not a replacement for the historical eight-row matrix below.
