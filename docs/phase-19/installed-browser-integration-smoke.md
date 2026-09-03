@@ -63,8 +63,8 @@ migration. Restarting only `StartMenuExperienceHost` and `SearchHost` did not re
 A/B probes also ruled out a missing shortcut AUMID, the generic SDK Win32 manifest identity, App Paths registration,
 shortcut root versus group placement in isolation, Shell association notification and the extra inherited AppContainer
 ACL as sufficient causes. Do not add those speculative changes. Visible Start/Search and Settings acceptance for this
-host now requires one sign-out or Windows restart followed by a read-only check; the installer must not terminate
-Explorer or State Repository to conceal a development-machine cache artifact.
+host required a sign-out or Windows restart as a diagnostic experiment, not a proven remedy. Do not terminate
+Explorer or State Repository or classify the symptom as a cache artifact without evidence.
 
 The full Windows restart did not restore this host's resolver. After sign-in, the direct rejected-candidate shortcut
 remained absent, the grouped shortcut and one complete uninstall entry remained present, but `Get-StartApps` and
@@ -72,9 +72,16 @@ remained absent, the grouped shortcut and one complete uninstall entry remained 
 exactly one process from the expected installed path, proving that the shortcut and target are functional. Computer
 Use could not supply visible UI evidence after the restart because its Windows app inventory was empty and the
 required Sky RPC reported `Trusted RPC service is not configured`; no fallback UI automation was used. Visible
-Start/Search and Settings installed-apps checks therefore remain explicit human observations rather than inferred
-passes. Treat this as a host-profile resolver issue unless another clean or ordinary-user environment reproduces it;
-the exact `78e6959` clean Sandbox already passed the automated discovery boundary.
+Start/Search and Settings installed-apps checks therefore required explicit human observations rather than inferred
+passes. The root cause remains unresolved; the clean Sandbox result does not establish that the host profile or a
+temporary cache is responsible.
+
+The user subsequently supplied two post-restart screenshots for the installed `78e6959` candidate. Windows Search
+with the complete query `Media Lock` displayed repository Markdown documents rather than the application. Settings >
+Apps > Installed apps with the query `Media` displayed one Photos result and no Media Lock entry (that row's size still
+showed a loading label). These visible observations corroborate the host discovery failure; P19-CAND-001 and manual
+row 1 of 8 remain failed, not accepted. The shortcut migration works as a file-layout change but has not fixed the
+reported user-visible problem. Do not request another reinstall or restart on the same unverified cache hypothesis.
 
 ## Successor interactive retest, 2026-09-03
 
