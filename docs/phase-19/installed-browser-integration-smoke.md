@@ -107,6 +107,124 @@ directory explicitly selected as working directory. No Procmon process was runni
 A `Process Monitor - Paused.lnk` shortcut with `/NoConnect` was created in that directory for a user-side launch
 comparison. Its launch outcome is pending; do not infer an elevation or path-isolation root cause from this error alone.
 
+### Filesystem visibility correction, 2026-09-04
+
+The user pasted the exact diagnostic folder path into Explorer and supplied a screenshot of Windows reporting that
+it could not find it. Agent-side `Test-Path` still returned true. Read-only file opens followed by
+`GetFinalPathNameByHandle` then established the following actual paths (the returned `\\?\` prefix is omitted here):
+
+- Requested `C:\Users\comma\AppData\Local\MediaLock-Diagnostics\Procmon\Procmon64.exe` resolved to
+  `C:\Users\comma\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Local\MediaLock-Diagnostics\Procmon\Procmon64.exe`.
+- Requested `C:\Users\comma\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk`
+  resolved to `C:\Users\comma\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Roaming\Microsoft\Windows\Start Menu\Programs\Media Lock\Media Lock.lnk`.
+- Requested `C:\Users\comma\AppData\Local\Programs\MediaLock\MediaLock.exe` resolved to that same installed path,
+  without the package-cache redirection.
+
+This directly establishes redirected file access in the diagnostic process. Earlier claims that logical shortcut
+existence, matching SID/session and matching Known Folder strings proved placement in the desktop-visible Start
+Menu were too strong and are superseded by this evidence. Earlier A/B probes did not establish that their modified
+shortcuts reached the desktop's actual enumeration scope; they cannot rule out those hypotheses outside this process
+view. The user's inability to find the diagnostic folder was valid counterevidence, not an input mistake.
+
+A read-only `NtQueryKey(KeyNameInformation)` of the opened HKCU uninstall key returned the expected current-user
+native registry path. That result alone does not prove what Settings enumerates or exclude layered registry views.
+The installed-apps-list failure remains unresolved. No product fix, reinstall, reboot, permission change, elevation,
+driver load or capture was performed during these probes. Row 1/8 remains failed; user-side visibility of the explicit
+physical diagnostic path is the next comparison. Do not infer general Codex behavior beyond this observed process.
+
+The user subsequently confirmed visibility at the explicit physical path and opened Process Monitor after UAC.
+Following a short Settings discovery attempt, the user again confirmed that Installed apps did not list Media Lock.
+The supplied paused Process Monitor screenshot showed 83 displayed events out of 591,044 total, filtered by Path
+containing `MediaLock`, `Media Lock`, or the uninstall GUID. Visible SystemSettings.exe events successfully read the
+package-cache diagnostic directory and package-cache Start Menu shortcut. The screenshot did not show an uninstall
+registry query; it is not evidence that the complete trace contains none. Directory reads could serve purposes other
+than installed-app discovery and do not prove recognition of Media Lock as an installed application. Request only the
+currently displayed events as CSV for analysis, not the full unrelated capture. Row 1/8 remains failed and no new
+installation or product change has been performed.
+
+The user supplied `C:\Users\comma\Downloads\MediaLock-discovery-filtered.CSV`, SHA-256
+`8AE94C7E5732B6E395CEB2D858C219303DBA779D3F4C45CA838EC0D8AC6EA36D`. Parsing confirmed 83 rows: 75 concerned
+`MediaLock-Diagnostics`, and the other eight were SystemSettings.exe directory/attribute operations on the
+package-cache Start Menu group/shortcut. There were zero `Reg*` operations and zero `ACCESS DENIED` results in this
+filtered export. This export does not establish registry absence or the reason Settings omits the app. The next
+minimal comparison is an explicit read-only query of the exact uninstall DisplayName from a user-launched,
+non-elevated terminal outside Codex; repeating the agent-side query would not test the disputed visibility boundary.
+
+The user ran the escape-independent three-line query from a desktop PowerShell 7.6.5 terminal: the uninstall leaf
+was constructed with `[char]95`, and path separators with `[char]92`. `reg.exe query ... /v DisplayName` returned
+key-or-value-not-found. Running the same construction in the agent shell subsequently returned `DisplayName REG_SZ
+Media Lock`. Earlier assistant attribution of this failure to extra backslashes in user input was not established;
+message escaping/rendering may have differed from the user's actual terminal input. Do not blame user transcription.
+
+Read-only examination of the loaded hive list mapped a `\REGISTRY\WC\Silo...user_sid` hive to
+`C:\Users\comma\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\User.dat`.
+An attempt to read only the exact uninstall leaf via that native hive path returned `0xC0000022` (access denied).
+No elevation, ACL modification, hive loading, copying or bypass was attempted. Thus the specific value's physical
+backing hive has not been directly verified. `GetCurrentPackageFullName` on the diagnostic shell returned 15700,
+so package identity must not be inferred solely from its parent application or the redirected file paths.
+
+The confirmed result is a registry visibility discrepancy between the desktop and tool processes, in addition to
+the confirmed redirected shortcut. Windows documentation describes private HKCU writes and merged AppData views for
+virtualized packaged apps: https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes .
+Package-associated virtualization is the leading explanation, not yet proof of the exact value's backing storage or
+the original installer process context. Further speculative installer changes are not justified. The proposed next
+controlled experiment is the same hashed candidate launched by the user from desktop Explorer, outside the tool
+process tree, followed only by discovery checks. This is a proposal, not a performed repair or a passed row.
+
+### Desktop-launched discovery comparison passed, 2026-09-04
+
+With explicit user approval, the same `78e6959` Setup was selected; its SHA-256 was recomputed and still matched
+`28534507a4f18d5a873f2e3fa59ba45b8cc073a0e4f71afaf2d433b2fda6e164`. No installer/product source change or rebuild
+occurred. The user was instructed to exit Media Lock, launch Setup directly from Windows Explorer (not the tool
+process tree), retain the install directory and leave automatic post-install app launch unchecked.
+
+The user reported `all yes` for successful installation without UAC/errors, Windows Search discovery and the reopened
+Installed apps list. Their desktop PowerShell query, using the escape-independent path construction, now returned
+`DisplayName REG_SZ Media Lock`. Rendered backslashes/underscores in pasted output are not evidence of mistyped input.
+
+The focused P19-CAND-001 discovery retest is PASS for this exact candidate and desktop-launch procedure. The unchanged
+artifact's different outcome strongly supports an execution-context/visibility issue; it does not prove the precise
+private backing location of the earlier registry value. Retain the earlier redirected-file and access-denied facts.
+Future installed acceptance must launch from the user's desktop and verify desktop-visible records, not accept the
+agent process's merged view as proof. Do not manually delete the Codex private hive or duplicate files.
+
+This same-version repair is not a fresh no-Extension install, does not repeat Browser/media-control acceptance, and
+does not close the complete eight-row matrix. The user subsequently supplied a Windows Search screenshot showing
+Media Lock as an application, then reported `all yes` for launching from that result: the main window opened normally,
+exactly one tray icon appeared and no warning/error/crash occurred. The focused discovery-and-launch retest is complete.
+The screenshot used a generic application icon; icon presentation is deferred and is not a discovery failure.
+The active guided lane now advances to row 3/8, reconnect within five seconds; it is not yet accepted. Row 2 is not
+being repeated as part of this focused retest. No remote write occurred.
+
+### Agent-operated continuation blocked by desktop control, 2026-09-04
+
+The user explicitly reiterated that the agent, not the user, must operate the remaining eight-row testing workflow.
+Manual step handoffs are not the agreed default. After rereading the Computer Use skill and runtime guidance, the
+agent refreshed the surface inventory: Brave and Chrome browser connections were available, but native apps were
+absent. Importing `@oai/sky` succeeded; `sky.list_apps()` failed with
+`Trusted RPC service is not configured: sky`. The existing Chrome Big Buck Bunny tab was successfully selected and
+its media-control accessibility tree read; no playback, page reload or authorization action was performed.
+
+Row 3/8 has not run. Native Media Lock/installer interaction cannot be claimed while that desktop service is missing.
+Do not substitute a tool-launched install in the already-disputed process context, invent UI evidence, or turn this
+capability failure into a product regression. Restore desktop control before the agent-operated lifecycle matrix can
+continue; browser connectivity alone does not satisfy the required desktop/installer observations.
+
+A subsequent supported JavaScript-session reset, fresh `cua.getState()`, reimport of `@oai/sky` and `sky.list_apps()`
+retry returned the same missing trusted-RPC service error; native apps remained absent while browsers were connected.
+No desktop recovery was achieved. Official setup guidance at https://learn.chatgpt.com/docs/computer-use describes
+Plugins > Computer Use with its server and skill enabled, plus Settings > Computer use app access. The next handoff
+is only to inspect that control configuration; it is not a request for the user to execute the Media Lock test matrix.
+Do not promise that toggling or restarting will fix this specific RPC error, and do not modify app security settings,
+delete caches or launch a private helper to bypass the unavailable service.
+
+After the user toggled both integrations and restarted/updated the app, the agent reread Computer Use version
+`26.901.22334` and repeated the supported session reset and connection checks. Native apps were still absent and
+`sky.list_apps()` still returned `Trusted RPC service is not configured: sky`. Chrome's existing Big Buck Bunny tab
+and its media-control accessibility tree were readable. No playback or installation action was taken; row 3/8
+remains unrun. The update did not restore desktop control in this session; do not ask for the same restart loop again
+without new diagnostic evidence.
+
 ## Successor interactive retest, 2026-09-03
 
 This is partial evidence for source `cf14e80`, not a replacement for the historical eight-row matrix below.
@@ -186,7 +304,9 @@ These entries are local durable records. “Pending” does not authorize implem
 
 ### Must resolve or explicitly disposition before Phase 19 acceptance
 
-1. **P19-CAND-001 — installed discovery is missing in the tested Windows UI.** The user could not find Media Lock in
+1. **P19-CAND-001 — focused discovery retest passed after desktop-launched repair.** See the 2026-09-04 comparison
+   above for current scoped acceptance; the following is historical failure evidence, not the current desktop result.
+   The user could not find Media Lock in
    Start Menu search or the visible installed-apps list after either fresh install or same-version repair. Read-only
    inspection proved that `Programs\Media Lock\Media Lock.lnk` exists, targets the installed `MediaLock.exe`, and that
    the target exists; the complete HKCU Inno uninstall entry also exists with version `0.4.0-rc.1`. Nevertheless,
